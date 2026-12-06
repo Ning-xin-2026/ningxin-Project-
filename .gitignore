@@ -1,0 +1,7 @@
+/dist/server/
+/local-data/
+/.idea/
+/.env
+/.env.*
+/.dev.vars
+/.dev.vars.*

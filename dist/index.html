@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>品质管理 · Safe launch不良品数据汇总</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="glass.css" />
+  </head>
+  <body>
+    <div class="coastScene" aria-hidden="true">
+      <div class="coastPhoto"></div>
+      <div class="coastLight"></div>
+    </div>
+    <!-- 玻璃边缘折射滤镜 -->
+    <svg
+      width="0"
+      height="0"
+      aria-hidden="true"
+      focusable="false"
+      style="position: absolute"
+    >
+      <defs>
+        <filter id="glassEdge" x="-15%" y="-15%" width="130%" height="130%">
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency=".014 .026"
+            numOctaves="1"
+            result="ripple"
+          />
+          <feDisplacementMap
+            in="SourceGraphic"
+            in2="ripple"
+            scale="8"
+            xChannelSelector="R"
+            yChannelSelector="G"
+          />
+        </filter>
+      </defs>
+    </svg>
+    <!-- 站内导航和当前用户 -->
+    <header id="workspaceHeader" hidden>
+      <button id="backButton" type="button" aria-label="返回上一页">
+        <span aria-hidden="true">‹</span> 返回</button
+      ><a class="brand" href="#home"><b class="logo">▥</b>品质管理</a
+      ><a class="homeLink" href="#home">主页</a
+      ><button id="logout" type="button"></button>
+    </header>
+    <main>
+      <!-- 账号与访客入口 -->
+      <section id="login" class="loginShell">
+        <div class="loginArt">
+          <span class="loginMark">▥　品质管理</span>
+          <div>
+            <span class="launchWord">Safe launch</span>
+            <h1>不良品数据汇总</h1>
+          </div>
+          <div class="loginDial" aria-hidden="true"></div>
+        </div>
+        <form id="loginForm" class="loginForm">
+          <h2>登录工作台</h2>
+          <p>使用工作台账号和密码登录</p>
+          <label for="username">用户名</label
+          ><input
+            id="username"
+            name="username"
+            placeholder="输入用户名"
+            autocomplete="username"
+            maxlength="60"
+            required
+          /><label for="password">密码</label><input id="password" type="password" autocomplete="current-password" required><p id="loginNotice" role="status"></p><button class="primary">登录</button
+          ><button id="guestLogin" type="button">以访客身份查看</button>
+        </form>
+      </section>
+      <!-- 工作台三个功能入口 -->
+      <section id="home" hidden>
+        <div class="cover">
+          <div>
+            <p>品质管理</p>
+            <h1><span lang="en">Safe launch</span><br />不良品数据汇总</h1>
+          </div>
+          <div class="drawing" aria-hidden="true"><i></i><i></i><i></i></div>
+        </div>
+        <nav class="actions" aria-label="工作入口">
+          <a href="#board"
+            ><b class="symbol bars" aria-hidden="true">▥</b>
+            <h2>数据汇总盘</h2>
+            <p>查看各类不良数量与轮次合计</p></a
+          ><a id="addEntry" href="#editor"
+            ><b class="symbol" aria-hidden="true">＋</b>
+            <h2>填入不良</h2>
+            <p>按轮次登记不良品数量</p></a
+          ><a href="#records"
+            ><b class="symbol" aria-hidden="true">✎</b>
+            <h2 id="recordLinkTitle">修改不良</h2>
+            <p id="recordHint">查找并修改已保存的记录</p></a
+          >
+          <a id="manageCatalog" href="#catalog" hidden><b class="symbol" aria-hidden="true">☷</b><h2>不良项管理</h2><p>新增项目与设置启用状态</p></a>
+          <a id="viewTables" href="#tables" hidden><b class="symbol" aria-hidden="true">▦</b><h2>数据表查看</h2><p>查看轮次日志和产品条码</p></a>
+        </nav>
+        <button id="endDay" type="button" hidden>
+          <span>结束当日不良</span>
+          <small aria-hidden="true">Ciallo～(∠・ω&lt; )⌒☆</small>
+        </button>
+        <p id="endNotice" role="status" hidden></p>
+      </section>
+      <dialog id="endDialog" aria-labelledby="endTitle"><h2 id="endTitle">核对当日不良</h2>
+        <p id="endSummary"></p><p id="endExplanation">确认后，以上已同步轮次的日志和条码将存入数据库，本期列表和汇总清零。未提交草稿保留。</p>
+        <form method="dialog" class="viewTools"><button value="cancel" autofocus>返回</button><button value="confirm" id="endConfirm">核对无误，继续</button></form></dialog>
+      <section id="catalog" class="panel" hidden><h1>不良项管理</h1>
+        <form id="catalogForm" class="viewTools"><label>分类 <select id="catGroup"><option>蓝膜类</option><option>壳体类</option><option>其他类</option></select></label>
+        <label>项目名称 <input id="catName" maxlength="40" required></label><button>新增并启用</button></form>
+        <p role="status" id="catNotice"></p><div id="catList"></div></section>
+      <section id="tables" class="panel" hidden>
+        <h1>数据表查看</h1>
+        <div class="viewTools"><button id="viewLog" type="button" aria-pressed="true">不良品合集汇总日志表</button>
+          <button id="viewCodes" type="button" aria-pressed="false">不良品条码收集</button>
+          <button id="reloadTables" type="button">刷新</button></div>
+        <label id="shiftPicker" hidden>日期与班次 <select id="viewShift"></select></label>
+        <p id="viewStatus" role="status"></p><div id="viewGrid" tabindex="0" aria-label="数据表，可横向滚动"></div>
+      </section>
+      <!-- 汇总盘容器，由统计脚本填充 -->
+      <section id="board" hidden>
+        <div class="heading">
+          <div>
+            <small>品质管理 / 统计分析</small>
+            <h1>数据汇总盘</h1>
+          </div>
+        </div>
+        <p id="boardTotal"></p>
+        <div id="breakdown"></div>
+      </section>
+      <!-- 同码跨项时选择唯一归属 -->
+      <dialog id="saveDialog" aria-labelledby="saveTitle">
+        <h2 id="saveTitle">核对本轮不良</h2>
+        <p id="saveTotal"></p><div id="saveGroups"></div><label for="roundNote">本轮备注（选填）</label>
+        <textarea id="roundNote" rows="2" maxlength="500" placeholder="例如：条码被蓝膜覆盖，2 件按未知补录"></textarea>
+        <form method="dialog"><button value="cancel" autofocus>返回修改</button><button value="save">确认保存</button></form>
+      </dialog>
+      <dialog id="damagePrompt" aria-labelledby="damageQuestion"><h2 id="damageQuestion">绝缘膜破损是否分类？</h2>
+        <form method="dialog" class="viewTools"><button value="no">否，直接录入</button><button value="yes">是，选择分类</button><button value="cancel">取消</button></form></dialog>
+      <section id="damage" class="panel" hidden><h1 id="damageHeading">选择分类</h1><div class="grid" id="damageChoices"></div></section>
+      <dialog id="deleteDialog" aria-labelledby="deleteTitle">
+        <h2 id="deleteTitle">确认删除？</h2><p id="deleteInfo"></p>
+        <form method="dialog"><button value="cancel" autofocus>取消</button><button value="delete" class="removeRound">确认删除</button></form>
+      </dialog>
+      <dialog id="classifyDialog" aria-labelledby="classifyTitle">
+        <h2 id="classifyTitle" tabindex="-1">这颗电池归哪一项？</h2>
+        <p id="classifyCode"></p>
+        <div id="classifyOptions"></div>
+      </dialog>
+      <!-- 相机和扫码枪共用的扫码页面 -->
+      <section id="scanner" hidden>
+        <div class="panel scanPanel">
+          <small>本轮扫码录入</small>
+          <h1 id="scanName"></h1>
+          <!-- 镜头始终占据固定区域，计数和本次识别反馈紧跟在画面下方。 -->
+          <div class="cameraWindow">
+            <video id="scanVideo" muted playsinline autoplay hidden></video>
+            <span class="cameraGuide" aria-hidden="true"></span>
+            <span id="cameraState" role="status">准备相机</span>
+          </div>
+          <div id="positionTools" class="viewTools" role="group" aria-label="记录位置" hidden><span>记录位置</span>
+            <button type="button" aria-pressed="false">上</button><button type="button" aria-pressed="false">中</button><button type="button" aria-pressed="false">下</button>
+          </div>
+          <div class="scanTotals"><span id="scanCountLabel">本轮本项已扫码</span><span><strong id="scanCount">0</strong> 件</span></div>
+          <div id="lastReceipt" role="status" hidden></div>
+          <p id="scanMessage" role="status"></p>
+          <audio id="scanChime" preload="auto" src="audio/scan-ok-chime.wav"></audio>
+          <button id="testFeedback" type="button">试听新码</button><button id="testRepeat" type="button">试听重复码</button><p id="feedbackState" role="status"></p>
+          <div class="scanTabs" aria-label="录入方式"><button id="autoMode" type="button">扫码器录入</button><button id="manualMode" type="button">手动录入</button></div>
+          <div id="autoTools"><div class="lensTools"><button id="camera">开启相机</button><button id="zoom" aria-label="切换一倍或两倍变焦">1×</button><button id="refocus">对焦</button></div>
+          <form id="gunForm"><label>外接扫码枪<input id="gunInput" autocomplete="off" inputmode="none" placeholder="点此接收扫码枪，扫描后自动回车入列"></label></form></div>
+          <form id="scanForm" hidden><label>产品码<input id="scanInput" autocomplete="off" placeholder="输入或粘贴完整产品码"></label><button>添加</button><button type="button" id="addUnknown">无码补录 1 件</button></form>
+          <p id="codeCreated"></p><div id="codeList"></div>
+          <div class="scanFooter"><a href="#editor">完成，返回本轮</a><button id="copyCodes" type="button" disabled>一键复制</button></div>
+          <small id="copyNotice" role="status"></small>
+          <textarea id="copyFallback" readonly hidden aria-label="可长按复制的产品码"></textarea>
+        </div>
+      </section>
+      <!-- 本轮录入或历史修改表单 -->
+      <section id="editor" hidden>
+        <div class="heading">
+          <div>
+            <small>品质管理 / 巡检工作台</small>
+            <h1 id="editorTitle">填入不良</h1>
+          </div>
+          <span id="dateLabel"></span>
+        </div>
+        <div class="columns">
+          <div>
+            <section class="panel">
+              <h2>轮次信息</h2>
+              <div class="meta">
+                <label>填写人<input id="person" readonly /></label
+                ><label
+                  >填写时间（北京时间）<input id="clock" readonly
+                /></label>
+              </div>
+            </section>
+            <section class="panel">
+              <div class="row">
+                <h2>不良品明细</h2>
+                <span class="chip" id="catalogCount">34 项</span>
+              </div>
+              <p><span id="entryHint"></span></p>
+              <div id="fields"></div>
+            </section>
+          </div>
+          <!-- 本轮合计与保存操作 -->
+          <aside>
+            <div class="summary">
+              <div class="row">
+                <h2>本轮汇总</h2>
+                <span class="signal">▂ ▅ █</span>
+              </div>
+              <p>不良品合计</p>
+              <div class="number"><strong id="total">0</strong> 件</div>
+              <div class="meter" id="meter"></div>
+              <div class="row">
+                <span>已计数小项</span><b id="active">0 / 34</b>
+              </div>
+            </div>
+            <div class="save">
+              <button class="primary" id="submit">保存本轮记录</button>
+              <div id="status" role="status">草稿保存在当前浏览器</div>
+            </div>
+          </aside>
+        </div>
+      </section>
+      <!-- 按权限展示历史轮次 -->
+      <section id="records" hidden>
+        <small>品质管理 / 巡检工作台</small>
+        <h1 id="recordTitle">修改不良</h1>
+        <section class="panel">
+          <div class="row">
+            <h2>已保存轮次</h2>
+            <a id="newRecord" href="#editor">填入不良</a>
+          </div>
+          <div class="excelLinks"><a href="/api/excel/log" download>下载日志表</a><a href="/api/excel/codes" download>下载条码表</a></div>
+          <small id="syncNotice" role="status"></small>
+          <p id="recordNotice" role="status"></p>
+          <div id="list"></div>
+        </section>
+      </section>
+    </main>
+    <script src="vendor/jsQR.js"></script>
+    <!-- 按依赖顺序加载各功能，最后由 main 初始化页面。 -->
+    <script src="js/catalog-seed.js"></script>
+    <script src="js/state.js"></script>
+    <script src="js/entry.js"></script>
+    <script src="js/shared.js"></script>
+    <script src="js/dashboard.js"></script>
+    <script src="js/navigation.js"></script>
+    <script src="js/damage.js"></script>
+    <script src="js/scanner.js"></script>
+    <script src="js/tables.js"></script>
+    <script src="js/catalog.js"></script>
+    <script src="js/router.js"></script>
+    <script src="js/records.js"></script>
+    <script src="js/end-day.js"></script>
+    <script src="js/main.js"></script>
+  </body>
+</html>

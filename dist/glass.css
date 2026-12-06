@@ -1,0 +1,462 @@
+/* A shared backdrop keeps the view continuous across glass surfaces. */
+:root {
+  --landscape: url(ocean.webp);
+}
+:root[data-landscape="clouds"] {
+  --landscape: url(clouds.webp);
+}
+:root[data-landscape="dunes"] {
+  --landscape: url(dunes.webp);
+}
+body {
+  isolation: isolate;
+  min-height: 100vh;
+  background: #9bb7c4;
+}
+
+/* 全屏背景与光影动画 */
+.coastScene {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: #9bb7c4;
+}
+.coastPhoto,
+.coastLight {
+  position: absolute;
+  inset: -4%;
+}
+.coastPhoto {
+  background: var(--landscape) center 56% / cover no-repeat;
+  animation: coastDrift 30s ease-in-out infinite alternate;
+}
+.coastLight {
+  background:
+    radial-gradient(ellipse at 70% 43%, #ffe7ba39, transparent 42%),
+    linear-gradient(110deg, transparent 31%, #f2e9cc19 47%, transparent 62%);
+  animation: tideGlow 15s ease-in-out infinite alternate;
+}
+@keyframes coastDrift {
+  from {
+    transform: scale(1.015) translate3d(-0.8%, 0, 0);
+  }
+  to {
+    transform: scale(1.07) translate3d(0.9%, -0.7%, 0);
+  }
+}
+@keyframes tideGlow {
+  from {
+    opacity: 0.33;
+    transform: translateX(-4%);
+  }
+  to {
+    opacity: 0.95;
+    transform: translateX(4%);
+  }
+}
+:root {
+  --glass-line: rgba(255, 255, 255, 0.73);
+  --glass-shadow:
+    inset 1px 1px 1px #ffffffba, inset -1px -2px 3px #a6c0ce60,
+    0 12px 42px #122d4825;
+}
+
+/* 玻璃面板底色、亮边与折射 */
+#workspaceHeader,
+.loginShell,
+.cover,
+.actions a,
+.panel,
+.save,
+.summary,
+.rank {
+  position: relative;
+  border: 1px solid var(--glass-line);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(3px) saturate(130%);
+  backdrop-filter: blur(3px) saturate(130%);
+  background-image: linear-gradient(
+    128deg,
+    #ffffff1a,
+    transparent 49%,
+    #ffffff10
+  );
+}
+#workspaceHeader,
+.cover,
+.summary,
+.charts .panel {
+  background-color: #081d3885;
+  color: #f6f9fc;
+}
+.panel,
+.save,
+.rank,
+.actions a {
+  background-color: #f7fbfe45;
+}
+/* 顶栏保留原有布局高度，滚动时固定在工作台视口顶部。 */
+#workspaceHeader {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-radius: 0 0 16px 16px;
+}
+.cover,
+.loginShell,
+.actions a,
+.charts .panel {
+  isolation: isolate;
+}
+.cover::after,
+.loginShell::after,
+.actions a::after,
+.charts .panel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  padding: 3px;
+  border-radius: inherit;
+  background: linear-gradient(
+    145deg,
+    #ffffffb0,
+    transparent 34%,
+    #c6e7ff66 64%,
+    #fff0ca88
+  );
+  -webkit-mask:
+    linear-gradient(white 0 0) content-box,
+    linear-gradient(white 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(white 0 0) content-box,
+    linear-gradient(white 0 0);
+  mask-composite: exclude;
+  backdrop-filter: url(#glassEdge);
+}
+.loginShell {
+  background-color: #ffffff12;
+  border-radius: 30px;
+}
+.loginArt {
+  background: linear-gradient(148deg, #0f293b38, #0b1a2e80);
+  color: #fff;
+}
+.loginForm {
+  height: 100%;
+  align-content: center;
+  background: #f2f8fb42;
+}
+.loginForm input,
+.meta input,
+.meta select,
+.item {
+  background-color: #ffffff57;
+}
+.loginForm .primary,
+.save .primary {
+  background: linear-gradient(115deg, #18324b, #263d4d);
+  color: white;
+}
+.loginForm #guestLogin {
+  background: #ffffff85;
+}
+.loginMark,
+.launchWord,
+.loginArt h1 {
+  text-shadow: 0 2px 14px #10223666;
+}
+.cover {
+  background: linear-gradient(110deg, #101f328a, #18385136 70%, #40576422);
+}
+.actions a {
+  background-color: #f5f9fb52;
+}
+.actions a:hover,
+.actions a:focus-visible {
+  background-color: #f7fbff73;
+}
+.rank {
+  border-top: 3px solid var(--ink);
+}
+#boardTotal,
+.heading:has(h1),
+#records > h1,
+#records > small,
+#recordNotice:not(:empty) {
+  width: fit-content;
+  border-radius: 12px;
+  background: #f7fbff70;
+  padding: 7px 14px;
+}
+#editor .heading {
+  width: 100%;
+}
+@media (max-width: 650px) {
+  .coastPhoto {
+    background-position: 57% center;
+  }
+  .loginArt {
+    min-height: 185px;
+  }
+  .loginShell {
+    border-radius: 22px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coastPhoto,
+  .coastLight {
+    animation: none;
+  }
+}
+
+/* Clear centers and directional highlights give the edge its thickness. */
+.loginForm,
+.actions a,
+.rank,
+.panel,
+.save {
+  color: #101922;
+  text-shadow: 0 1px 2px #ffffffaa;
+}
+.loginForm p,
+.actions p,
+.panel p,
+.rank small,
+.heading small {
+  color: #202d3c;
+}
+.charts .panel,
+.summary,
+.loginArt {
+  color: #fff;
+  text-shadow: 0 1px 4px #061524;
+}
+.charts .panel {
+  background: linear-gradient(135deg, #071e365e, #071b31a8);
+}
+.charts .panel p,
+.summary p {
+  color: #e2efff;
+}
+.loginDial {
+  opacity: 0.5;
+}
+.loginForm input,.meta input,
+/* 账户选择与只读输入框 */
+.meta select {
+  background-color: #f8fcff80;
+}
+.panel .item,
+.detailTable td {
+  background-color: #ffffff40;
+}
+.detailTable th {
+  background: #e9f1f4dc;
+}
+.loginForm button,
+.save button {
+  text-shadow: none;
+}
+
+/* 宁欣专用的右滑删除区域 */
+.swipeRecord {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  margin-top: 8px;
+  isolation: isolate;
+}
+.swipeFront {
+  position: relative;
+  z-index: 2;
+  touch-action: pan-y;
+  background: #f6fbff61;
+  border: 1px solid #ffffff80;
+  border-radius: 14px;
+  box-shadow: inset 1px 1px 1px #ffffffa8;
+  will-change: transform;
+}
+.swipeFront .record {
+  border-top: 0;
+  margin: 0;
+  padding: 15px 17px;
+}
+.swipeDelete {
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto 0 0;
+  width: 94px;
+  border: 1px solid #ffbdc5a8;
+  border-radius: 14px 0 0 14px;
+  color: white;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  background: linear-gradient(135deg, #e52f4b8c, #941327b8);
+  box-shadow:
+    inset 1px 1px 1px #ffd8ddc7,
+    0 8px 24px #6f071f36;
+  -webkit-backdrop-filter: blur(16px) saturate(170%);
+  backdrop-filter: blur(16px) saturate(170%);
+}
+.swipeDelete::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border-radius: 12px 0 0 12px;
+  border: 1px solid #ffffff30;
+  pointer-events: none;
+}
+.swipeDelete:active {
+  background: linear-gradient(135deg, #fb405ca8, #790d21d4);
+}
+.swipeRecord.deleteOpen .swipeFront {
+  box-shadow:
+    inset 1px 1px 1px #ffffffa8,
+    -8px 0 24px #6510242b;
+}
+@media (min-width: 760px) {
+  .swipeDelete {
+    width: 104px;
+  }
+  .swipeRecord {
+    max-width: 100%;
+  }
+}
+
+/* 扫码页面的镜头、输入框和反馈 */
+.scanPanel {
+  max-width: 680px;
+  margin: auto;
+}
+.scanPanel video {
+  display: block;
+  width: 100%;
+  max-height: 38vh;
+  margin: 12px auto;
+  border-radius: 14px;
+  background: #17242d;
+}
+.scanPanel form {
+  display: flex;
+  align-items: end;
+  gap: 10px;
+  margin: 20px 0;
+}
+.scanPanel form label {
+  flex: 1;
+}
+.scanPanel button,
+.scanLink {
+  min-height: 44px;
+}
+.scanLink {
+  display: inline-grid;
+  place-items: center;
+  padding: 6px 16px;
+  background: #172d41;
+  color: white;
+  border-radius: 10px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.item:has(.scanLink) > small {
+  margin-left: auto;
+  white-space: nowrap;
+}
+#scanCount {
+  font-size: 32px;
+}
+.scanPanel p {
+  overflow-wrap: anywhere;
+}
+
+/* 同码归属选择弹窗 */
+#classifyDialog {
+  width: min(90vw, 400px);
+  padding: 24px;
+  border: 1px solid #ffffffb3;
+  border-radius: 18px;
+  background: #f1f6faf2;
+  color: #13283a;
+  box-shadow: 0 12px 50px #091f3845;
+}
+#classifyDialog::backdrop {
+  background: #071b3580;
+}
+#classifyCode {
+  overflow-wrap: anywhere;
+}
+#classifyOptions {
+  display: grid;
+  gap: 10px;
+}
+#classifyOptions button {
+  min-height: 46px;
+}
+/* 连续扫码的固定取景区域；计数始终紧贴画面。 */
+.cameraWindow{position:relative;overflow:hidden;border-radius:18px;background:#132130;aspect-ratio:4/3;max-height:43vh;margin:14px 0 0}
+.cameraWindow video{width:100%;height:100%;object-fit:contain;max-height:none;margin:0;border-radius:0}
+.cameraGuide{position:absolute;inset:18% 26%;border:1px solid #e4f7ff99;border-radius:14px;pointer-events:none}
+#cameraState{position:absolute;bottom:10px;left:12px;border-radius:6px;padding:3px 9px;color:white;background:#102133bf;font-size:14px;text-shadow:none}
+.scanTotals{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;border-radius:12px;background:#eff8ffe0}
+#scanCount{font-size:38px;font-variant-numeric:tabular-nums}
+#gunMode{margin:12px 0}#gunMode summary{cursor:pointer}#scanMessage{min-height:1.5em}
+.scanTabs,.lensTools,.codeRow{display:flex;align-items:center;gap:8px}.scanTabs{margin:12px 0}.scanTabs button{flex:1}.scanTabs [aria-pressed=true]{background:#1b3549;color:white}.codeRow{padding:10px 0;border-top:1px solid #8192a570;flex-wrap:wrap}.codeRow>span{flex:1;min-width:110px;overflow-wrap:anywhere;font-family:monospace}.codeRow button{min-height:38px}.codeRow .removeRound{margin:0}.scanPanel #codeList{margin-bottom:16px}.cameraWindow video{transform-origin:center}
+#lastReceipt{margin-top:8px;padding:9px 14px;border-radius:10px;background:#eaf6ffed;color:#173552;display:flex;gap:5px 12px;flex-wrap:wrap}#lastReceipt span{font-family:monospace;overflow-wrap:anywhere}
+/* 横向取景铺满卡片宽度；与解码使用相同的中心裁切。 */
+.cameraWindow{width:100%;aspect-ratio:16/9;max-height:none}
+.cameraWindow video{position:absolute;inset:0;object-fit:cover;width:100%;height:100%;margin:0}
+.cameraGuide{inset:50% auto auto 50%;width:min(33%,170px);height:auto;aspect-ratio:1;transform:translate(-50%,-50%);box-sizing:border-box}
+
+/* 删除仅在右滑时显现，避免透过玻璃误以为按钮可点。 */
+.swipeRecord:not(.deleteOpen)>.swipeDelete{visibility:hidden}
+#deleteDialog{max-width:min(90vw,420px);border:1px solid #ffffffaa;border-radius:17px;padding:22px;background:#f8f6f7;color:#26242b}
+#deleteDialog::backdrop{background:#15223575}
+#deleteInfo{white-space:pre-line;overflow-wrap:anywhere}
+#deleteDialog form{display:flex;justify-content:flex-end}
+
+/* 可编辑项保留编号，窄屏为数量和录入按钮留出空间。 */
+.item:has(.customName) > span {display:flex;align-items:center;gap:.35rem;flex:1;min-width:0}
+.customName {width:100%;min-width:0;font:inherit;border:1px solid #73839277;background:#ffffffa6;color:#18232e;border-radius:8px;padding:.4em}
+#saveDialog {box-sizing:border-box;width:min(92vw,420px);max-height:82vh;border:1px solid #ffffffbf;border-radius:18px;background:#f3f7f9f5;color:#152633;padding:20px}
+#saveDialog::backdrop {background:#17233178}
+#saveDialog h2,#saveDialog h3 {margin:0}
+#saveGroups {overflow:auto;max-height:49vh}
+#saveGroups section {padding:.5rem 0}
+#saveGroups h3 {font-size:.94rem;color:#415469}
+.reviewRow {display:flex;justify-content:space-between;gap:12px;padding:.45rem 0;border-bottom:1px solid #8999a333}
+.reviewRow span {overflow-wrap:anywhere}
+.reviewRow strong {white-space:nowrap}
+#saveDialog form {display:flex;gap:10px;justify-content:flex-end;margin-top:1rem}
+#saveDialog button[value="save"] {background:#21384b;color:white}
+/* iPhone 上提供两个独立的工作簿下载入口。 */
+.excelLinks{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.excelLinks a{padding:10px 14px;border-radius:10px;background:#233a4d;color:#fff;text-decoration:none}
+/* 表格在手机内横向滚动，表头在纵向滚动时固定。 */
+#tables{min-width:0;max-width:100%;box-sizing:border-box}
+.viewTools{display:flex;gap:8px;flex-wrap:wrap;margin:1rem 0}
+.viewTools [aria-pressed="true"]{background:#23384c;color:white}
+#viewGrid{overflow:auto;max-height:65vh;max-width:100%;background:#ffffffd9;border-radius:10px}
+#viewGrid table{border-collapse:separate;border-spacing:0;font-size:14px;color:#172b39;width:max-content;min-width:100%}
+#viewGrid td,#viewGrid th{padding:9px 12px;white-space:nowrap;border-right:1px solid #d4dce2;border-bottom:1px solid #d4dce2;text-align:left}
+#viewGrid th{position:sticky;top:0;background:#dce8ed}
+#catList .item{margin:.35rem 0}
+#catList [aria-checked="true"]{background:#243e55;color:#fff}
+#catList [aria-checked="false"]{background:#ececf1;color:#554e57}
+#damagePrompt{width:min(92vw,410px);box-sizing:border-box;border:1px solid #ffffffbb;border-radius:18px;padding:20px;background:#f2f6f9f5;color:#1d3040}
+#damagePrompt::backdrop{background:#15243570}
+#damageChoices .scanLink{display:block;padding:14px;white-space:normal}
+#roundNote{display:block;width:100%;box-sizing:border-box;margin:.4rem 0 .7rem;padding:.6rem;border:1px solid #a7b4c0;border-radius:9px;font:inherit}
+.scanFooter{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-top:.65rem}
+#copyFallback{box-sizing:border-box;width:100%;min-height:5rem;margin-top:.4rem}
+@media(min-width:751px){.charts.filmCharts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#endDay{display:flex;align-items:center;justify-content:space-between;gap:.7em;flex-wrap:wrap;width:100%;margin-top:24px;border-radius:14px;padding:14px 20px;font:inherit;font-weight:700;color:#243348;background:#eaf1f4cf}
+#endDialog{box-sizing:border-box;width:min(92vw,420px);border:1px solid #ffffffbf;border-radius:18px;background:#f3f7f9fa;color:#152633;padding:20px}
+#endDialog::backdrop{background:#17233178}
+
+#endDay small{font-weight:500;white-space:nowrap}

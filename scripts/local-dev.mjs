@@ -1,0 +1,68 @@
+// 仅供 IDEA 单机联调。运行时加载源码，浏览器静态文件可直接刷新。
+import {DatabaseSync} from "node:sqlite";
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {randomBytes,randomUUID} from "node:crypto";
+const root=fileURLToPath(new URL("../",import.meta.url));
+const read=file=>fs.readFileSync(path.join(root,file),"utf8");
+const source=["dist/js/catalog-seed.js","worker/catalog.mjs","worker/excel.mjs","worker/archive.mjs","worker/rounds.mjs","worker/service.mjs"].map(read).join("\n");
+const app=(await import("data:text/javascript;base64,"+Buffer.from("const assets={};\n"+source).toString("base64"))).default;
+// 同一进程中同步比较版本并原子替换一个 JSON 文件，重启后仍能读取测试轮次。
+const dir=path.join(root,"local-data");fs.mkdirSync(dir,{recursive:true});
+const file=path.join(dir,"store.json");
+let objects=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,"utf8")):{};
+const bucket={
+  async get(key){const v=objects[key];return v?{etag:v.etag,json:async()=>JSON.parse(v.text)}:null;},
+  async put(key,text,{onlyIf}){
+    const old=objects[key];
+    if(old?old.etag!==onlyIf.etagMatches:!!onlyIf.etagMatches)return null;
+    const value={etag:randomUUID(),text},next={...objects,[key]:value};
+    fs.writeFileSync(file+".tmp",JSON.stringify(next));fs.renameSync(file+".tmp",file);objects=next;
+    return {etag:value.etag};
+  },
+  async list({prefix}){return {objects:Object.keys(objects).filter(key=>key.startsWith(prefix)).map(key=>({key})),truncated:false};}
+};
+// 本机测试账号使用临时密码，生产凭据不随源码分发。
+// 与托管端共用 SQLite 事务和归档 SQL；只在本地测试库首次启动时建表。
+const sqlite=new DatabaseSync(path.join(dir,"quality.sqlite"));
+if(!sqlite.prepare("SELECT 1 FROM sqlite_master WHERE name='live_rounds'").get()){
+  sqlite.exec("BEGIN");
+  try{sqlite.exec(read("drizzle/0000_day_archive.sql"));sqlite.exec("COMMIT");}
+  catch(error){sqlite.exec("ROLLBACK");throw error;}
+}
+const db={
+  prepare(sql){
+    const stmt=sqlite.prepare(sql);
+    const build=args=>({bind:(...v)=>build(v),first:()=>stmt.get(...args)||null,
+      all:()=>({results:stmt.all(...args)}),run:()=>({meta:stmt.run(...args)})});
+    return build([]);
+  },
+  batch(statements){
+    sqlite.exec("BEGIN");
+    try{const result=statements.map(s=>s.run());sqlite.exec("COMMIT");return result;}
+    catch(error){sqlite.exec("ROLLBACK");throw error;}
+  }
+};
+const env={DB:db,BUCKET:bucket,ROUND_SESSION_SECRET:randomUUID()};
+const pwd=randomBytes(6).toString("hex");
+for(const key of ["ROUND_ADMIN_PASSWORD","ROUND_EDITOR_Y_PASSWORD","ROUND_EDITOR_R_PASSWORD","ROUND_EDITOR_J_PASSWORD"])env[key]=pwd;
+const mime={html:"text/html; charset=utf-8",js:"text/javascript",css:"text/css",png:"image/png",jpg:"image/jpeg",webp:"image/webp",svg:"image/svg+xml"};
+const port=Number(process.env.PORT||8080);
+const server=http.createServer(async(req,res)=>{
+  try{
+    const origin="http://127.0.0.1:"+port,url=new URL(req.url,origin);
+    if(req.headers.host!==url.host || (req.headers.origin && req.headers.origin!==origin)){res.writeHead(403).end();return;}
+    if(!url.pathname.startsWith("/api/")){
+      const base=path.join(root,"dist"),filename=path.resolve(base,"."+decodeURIComponent(url.pathname==="/"?"/index.html":url.pathname));
+      if(!filename.startsWith(base+path.sep)||!fs.statSync(filename,{throwIfNoEntry:false})?.isFile()){res.writeHead(404).end();return;}
+      res.setHeader("Content-Type",mime[filename.split(".").pop()]||"application/octet-stream");fs.createReadStream(filename).pipe(res);return;
+    }
+    const chunks=[];for await(const data of req)chunks.push(data);
+    const headers={...req.headers,"oai-authenticated-user-id":"local-dev"};
+    const reply=await app.fetch(new Request(url,{headers,method:req.method,body:chunks.length?Buffer.concat(chunks):undefined}),env);
+    res.writeHead(reply.status,Object.fromEntries(reply.headers));res.end(Buffer.from(await reply.arrayBuffer()));
+  }catch{res.writeHead(500).end("本地服务处理失败");}
+});
+server.listen(port,"127.0.0.1",()=>console.log("本地联调 http://127.0.0.1:"+port+"  四个测试账号本次密码："+pwd));

@@ -1,0 +1,260 @@
+"use strict";
+
+// 页面内确认框适用于嵌入式浏览器；返回或取消均保留原记录。
+function confirmDelete(description) {
+  const dialog = el("deleteDialog");
+  if (dialog.open) return Promise.resolve(false);
+  el("deleteInfo").textContent = description;
+  dialog.returnValue = "cancel";
+  dialog.showModal();
+  return new Promise(resolve => dialog.addEventListener("close",
+    () => resolve(dialog.returnValue === "delete"), {once:true}));
+}
+
+// 仅宁欣可删除；确认后比较原始记录，避免误删已更新的数据。
+async function removeRound(key, raw, description) {
+  if (!canDelete() || !key.startsWith(rowPrefix)) return;
+  if (
+    !await confirmDelete(
+      "删除这条轮次记录？\n" +
+        description +
+        "\n删除后将从数据汇总盘扣除本轮数量。",
+    )
+  )
+    return;
+  if (!await authorizeWrite(true)) return;
+  const notice = el("recordNotice");
+  try {
+    if (roundRaw(key) === raw) {
+      const row=JSON.parse(raw);
+      if(row.revision)await writeShared(key.slice(rowPrefix.length),null,row.revision,crypto.randomUUID());
+      localStorage.removeItem(key);
+      notice.textContent = "已删除本轮记录。";
+    } else {
+      notice.textContent = "记录已变动，请重新核对。";
+    }
+    renderRecords();
+  } catch {
+    notice.textContent = "删除失败，请重新打开记录后重试。";
+  }
+}
+
+// 横向手势控制删除按钮，垂直方向保留列表滚动。
+function enableDeleteSwipe(row, front) {
+  let open = false;
+  let startX = 0;
+  let startY = 0;
+  let dragging = false;
+  let horizontal = false;
+  let moved = false;
+  const reveal = 94;
+
+  // 移动前景卡片，露出左侧玻璃按钮。
+  function position(value, animate = false) {
+    front.style.transition = animate
+      ? "transform .28s cubic-bezier(.2,.75,.25,1)"
+      : "none";
+    front.style.transform = `translate3d(${value}px,0,0)`;
+    row.classList.toggle("deleteOpen", value > reveal / 2);
+  }
+
+  // 松手后吸附到完全打开或关闭的位置。
+  function finish(nextOpen) {
+    open = nextOpen;
+    position(open ? reveal : 0, true);
+  }
+  front.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || event.target.closest("a,button,input,select"))
+      return;
+    startX = event.clientX;
+    startY = event.clientY;
+    dragging = true;
+    horizontal = false;
+    moved = false;
+
+  });
+  front.addEventListener("pointermove", (event) => {
+    if (!dragging) return;
+    const dx = event.clientX - startX;
+    const dy = event.clientY - startY;
+    if (!horizontal && Math.abs(dx) < 7 && Math.abs(dy) < 7) return;
+    if (!horizontal && Math.abs(dy) >= Math.abs(dx)) {
+      dragging = false;
+      return;
+    }
+    if (!horizontal) front.setPointerCapture(event.pointerId);
+    horizontal = true;
+    moved = true;
+    const base = open ? reveal : 0;
+    position(Math.max(0, Math.min(reveal, base + dx)));
+  });
+  const end = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    if (front.hasPointerCapture(event.pointerId))
+      front.releasePointerCapture(event.pointerId);
+    if (!horizontal) return;
+    const dx = event.clientX - startX;
+    finish(open ? dx > -36 : dx > 42);
+  };
+  front.addEventListener("pointerup", end);
+  front.addEventListener("pointercancel", () => {
+    if (dragging) finish(open);
+    dragging = false;
+  });
+  front.addEventListener(
+    "click",
+    (event) => {
+      if (!moved) return;
+      event.preventDefault();
+      event.stopPropagation();
+      moved = false;
+    },
+    true,
+  );
+}
+
+// 按时间列出本机轮次，并依据当前身份生成操作入口。
+function renderRecords() {
+  const list = el("list");
+  list.replaceChildren();
+  try {
+    const rows = readRows();
+    if (!rows.length) list.textContent = "还没有已保存的轮次。";
+    for (const { key, raw, record: r } of rows) {
+      const details = document.createElement("details"),
+        title = document.createElement("summary"),
+        info = document.createElement("p");
+      details.className = "record";
+      title.textContent =
+        (r.period || clockFormat.format(r.time)) +
+        " · " +
+        r.person +
+        " · " +
+        sum(r.counts) +
+        " 件";
+      info.textContent =
+        clockFormat.format(r.time) +
+        "\n" +
+        (groups
+          .flatMap((group) => {
+            const items = group.ids
+              .filter((id) => r.counts[id - 1])
+              .map(
+                (id) =>
+                  id + ". " + itemName(id, r) + "　" + r.counts[id - 1] + " 件"+(subtypeNames[id] && damageDetail(r,id)?"（"+damageDetail(r,id)+"）":""),
+              );
+            return items.length ? [group.title, ...items] : [];
+          })
+          .join("\n") || "本轮各项均为 0");
+      if(r.note)info.textContent+="\n备注："+r.note;
+      const edit = document.createElement("a");
+      edit.href = "#edit/" + key.slice(rowPrefix.length);
+      edit.textContent = "修改此轮";
+      details.append(title, info);
+      if (canWrite()) details.append(edit);
+      if (canDelete()) {
+        const row = boardNode("div", null, "swipeRecord");
+        const front = boardNode("div", null, "swipeFront");
+        const remove = boardNode("button", "删除", "swipeDelete");
+        remove.type = "button";
+        remove.setAttribute(
+          "aria-label",
+          "删除 " + clockFormat.format(r.time) + " 的记录",
+        );
+        remove.onclick = () =>
+          removeRound(
+            key,
+            raw,
+            clockFormat.format(r.time) +
+              " · " +
+              r.person +
+              " · " +
+              sum(r.counts) +
+              " 件",
+          );
+        // 支持轻点展开后的删除，作为手势操作的等价入口。
+        const inlineDelete = boardNode("button","删除此轮","removeRound");
+        inlineDelete.onclick = remove.onclick;
+        details.append(inlineDelete);
+        front.append(details);
+        row.append(remove, front);
+        enableDeleteSwipe(row, front);
+        list.append(row);
+      } else {
+        list.append(details);
+      }
+    }
+  } catch {
+    list.textContent = "无法读取本机记录。";
+  }
+}
+
+// 保存前按固定编号展示非零项目，重名项也能逐一核对。
+function reviewRound(round) {
+  const dialog = el("saveDialog");
+  el("saveTotal").textContent = round.person + " · 合计 " + sum(round.counts) + " 件";
+  el("roundNote").value=round.note||"";
+  el("roundNote").oninput=()=>{round.note=el("roundNote").value;persist();};
+  const body = el("saveGroups");
+  body.replaceChildren();
+  for (const group of groups) {
+    const ids = group.ids.filter(id => round.counts[id - 1] > 0);
+    if (!ids.length) continue;
+    const section = boardNode("section");
+    section.append(boardNode("h3", group.title));
+    for (const id of ids) {
+      const row = boardNode("div", null, "reviewRow");
+      row.append(boardNode("span", id + ". " + itemName(id, round)),
+        boardNode("strong", round.counts[id - 1] + " 件"));
+      section.append(row);
+      const missing=round.counts[id-1]-(round.codes?.[id]?.length||0);
+      if(missing>0)section.append(boardNode("small","其中未知 "+missing+" 件"));
+      if(subtypeNames[id] && damageDetail(round,id))section.append(boardNode("small",damageDetail(round,id)));
+    }
+    body.append(section);
+  }
+  if (!body.childElementCount) body.textContent = "本轮各项均为 0";
+  dialog.returnValue = "cancel";
+  dialog.showModal();
+  return new Promise(resolve => dialog.addEventListener("close",
+    () => resolve(dialog.returnValue === "save"), {once: true}));
+}
+
+// 新建使用独立键；修改保留原始时间，并先核对旧记录。
+el("submit").onclick = async () => {
+  const button=el("submit");
+  if(button.disabled)return;
+  const original=draft;button.disabled=true;
+  try {
+    if (!canWrite() || !await reviewRound(original) || !await authorizeWrite() ||
+        original !== draft || el("editor").hidden) return;
+    const labels=Object.fromEntries([30,31,32,33].map(id=>[id,itemName(id,draft)]));
+    const savedEdit=editing;
+    const owner=username;
+    if(savedEdit && roundRaw(savedEdit.key)!==savedEdit.raw)throw Error("记录已变动，请重新打开");
+    const id=savedEdit?savedEdit.key.slice(rowPrefix.length):(draft.cloudId ||= crypto.randomUUID());
+    if(!savedEdit)persist();
+    const record={...draft,labels};
+    const base=savedEdit?.record.revision || draft.retryRevision;
+    const operation=savedEdit?crypto.randomUUID():(base||id);
+    const expected=roundContents(record);
+    const result=await writeShared(id,record,base,operation);
+    if(original!==draft || owner!==username)return;
+    if(roundContents(result)!==expected || roundContents({...draft,labels})!==expected){
+      if(!savedEdit){draft.retryRevision=result.revision;persist();}
+      throw Error("服务器已收到上一版。草稿已保留，请核对新增内容并再次确认保存。");
+    }
+    if(!savedEdit){
+      try{localStorage.setItem(labelKey,JSON.stringify(labels));loadLabels();}catch{}
+      draft={...fresh(),person:owner};
+      entryDraft=draft;
+      persist();
+    }
+    el("recordNotice").textContent="本轮已同步，可以下载两份 Excel。";
+    pageTrail.pop();
+    location.hash="records";
+  }catch(error){
+    el("status").textContent=error.message||"未能同步，请重试";
+  }finally{button.disabled=false;}
+};
