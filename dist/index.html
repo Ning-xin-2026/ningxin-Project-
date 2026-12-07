@@ -171,7 +171,10 @@
           <div class="scanTabs" aria-label="录入方式"><button id="autoMode" type="button">扫码器录入</button><button id="manualMode" type="button">手动录入</button></div>
           <div id="autoTools"><div class="lensTools"><button id="camera">开启相机</button><button id="zoom" aria-label="切换一倍或两倍变焦">1×</button><button id="refocus">对焦</button></div>
           <form id="gunForm"><label>外接扫码枪<input id="gunInput" autocomplete="off" inputmode="none" placeholder="点此接收扫码枪，扫描后自动回车入列"></label></form></div>
-          <form id="scanForm" hidden><label>产品码<input id="scanInput" autocomplete="off" placeholder="输入或粘贴完整产品码"></label><button>添加</button><button type="button" id="addUnknown">无码补录 1 件</button></form>
+          <form id="scanForm" hidden>
+            <label>产品码<textarea id="scanInput" rows="4" autocomplete="off" spellcheck="false" placeholder="粘贴多个产品码，每行一个，也可用空格或逗号隔开"></textarea></label>
+            <button>添加</button><button type="button" id="addUnknown">无码补录 1 件</button>
+          </form>
           <p id="codeCreated"></p><div id="codeList"></div>
           <div class="scanFooter"><a href="#editor">完成，返回本轮</a><button id="copyCodes" type="button" disabled>一键复制</button></div>
           <small id="copyNotice" role="status"></small>

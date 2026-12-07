@@ -185,7 +185,7 @@ function chooseCategory(code, owners) {
 }
 
 // 扫码枪和相机共用计数入口；先检查整轮归属，再处理同项重复。
-function countCode(raw) {
+function countCode(raw, {batch = false} = {}) {
   const code = raw.trim();
   if (!code || !isEnabled(scanId) || !canWrite() || classifyDialog.open || el("deleteDialog").open) return;
   const codes = (draft.codes ||= {});
@@ -213,17 +213,57 @@ function countCode(raw) {
   if(scanId===14)savePosition(code,selectedPosition);
   seen.push(code);
   draft.counts[scanId - 1]++;
+  if (batch) return;
   persist();renderCodes();showReceipt("已计入 +1",code); acknowledgeScan();
   updateScanTotal();
   el("scanMessage").textContent =
     "已计入 1 件 · " + code + " · " + el("status").textContent;
 }
 
-// 扫码枪发送回车后提交，清空输入框等待下一颗。
+// 产品码在复制时可能丢掉换行。只有整段符合 24 位产品码格式才按长度拆分。
+function splitManualCodes(text) {
+  return text.trim().split(/[\s,，;；、]+/u).filter(Boolean).flatMap(part => {
+    if (/^(?:0ZZ[A-Z0-9]{21}){2,}$/i.test(part)) {
+      return part.match(/.{24}/g);
+    }
+    return [part];
+  });
+}
+
+// 整轮已录入的原码和本次粘贴内的重复码都保留原有归属。
 el("scanForm").onsubmit = (e) => {
   e.preventDefault();
+  if (!isEnabled(scanId) || !canWrite() || classifyDialog.open || el("deleteDialog").open) return;
   const input = el("scanInput");
-  countCode(input.value);
+  const incoming = splitManualCodes(input.value);
+  if (!incoming.length) return;
+  if (incoming.some(code => code.length > 2048 || (/^0ZZ/i.test(code) && code.slice(3).toUpperCase().includes("0ZZ") && code.length !== 24))) {
+    el("scanMessage").textContent = "有一段无法拆成完整的产品码，请每行放一个码后重试。";
+    return;
+  }
+  if (incoming.length === 1) {
+    countCode(incoming[0]);
+  } else {
+    const seen = new Set(Object.values(draft.codes || {}).flat());
+    const freshCodes = [];
+    for (const code of incoming) {
+      if (seen.has(code)) continue;
+      seen.add(code);
+      freshCodes.push(code);
+    }
+    for (const code of freshCodes) countCode(code, {batch: true});
+    if (freshCodes.length) {
+      persist();
+      renderCodes();
+      updateScanTotal();
+      showReceipt("批量录入 +" + freshCodes.length, freshCodes.at(-1));
+      acknowledgeScan();
+    } else {
+      acknowledgeScan(false,true);
+    }
+    el("scanMessage").textContent = "新增 " + freshCodes.length + " 条，跳过重复 " +
+      (incoming.length - freshCodes.length) + " 条。";
+  }
   input.value = "";
   if (!classifyDialog.open) input.focus();
 };

@@ -460,3 +460,5 @@ body {
 #endDialog::backdrop{background:#17233178}
 
 #endDay small{font-weight:500;white-space:nowrap}
+
+#scanInput{display:block;width:100%;box-sizing:border-box;font:inherit;padding:10px;resize:vertical}
