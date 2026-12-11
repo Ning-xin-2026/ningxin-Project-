@@ -235,7 +235,9 @@ el("submit").onclick = async () => {
     if(savedEdit && roundRaw(savedEdit.key)!==savedEdit.raw)throw Error("记录已变动，请重新打开");
     const id=savedEdit?savedEdit.key.slice(rowPrefix.length):(draft.cloudId ||= crypto.randomUUID());
     if(!savedEdit)persist();
-    const record={...draft,labels};
+    await leaseRequests;
+    if(original!==draft || owner!==username)return;
+    const record={...draft,labels,barcodeLease:draftLease(draft)};
     const base=savedEdit?.record.revision || draft.retryRevision;
     const operation=savedEdit?crypto.randomUUID():(base||id);
     const expected=roundContents(record);
@@ -252,6 +254,7 @@ el("submit").onclick = async () => {
       persist();
     }
     el("recordNotice").textContent="本轮已同步，可以下载两份 Excel。";
+    allowEntryExit=true;
     pageTrail.pop();
     location.hash="records";
   }catch(error){

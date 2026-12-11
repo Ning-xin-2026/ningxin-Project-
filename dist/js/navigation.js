@@ -12,7 +12,6 @@ function trackPage(path) {
 // 返回上一个站内页面并立即同步界面。
 el("backButton").onclick = () => {
   const target = pageTrail.at(-2) || "home";
-  if (pageTrail.length < 2) pageTrail.length = 0;
   history.replaceState(null, "", "#" + target);
   route();
 };

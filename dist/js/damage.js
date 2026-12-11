@@ -2,24 +2,63 @@
 // 14.1～14.4 是条码附加信息，始终沿用第 14 项的计数与去重。
 let classificationParent=14;
 let damageType=0;
+let severityBase=0;
+const severityTools=el("severityTools");
+const severityButtons=[...severityTools.querySelectorAll("button")];
+function severityGroup(id,type){
+  if(id===28 && (type===2 || type>=4))return {base:4,name:"点状"};
+  if((id===35 || id===36) && type)return type<4?{base:1,name:"点状凹坑"}:{base:4,name:"普通凹坑"};
+  return null;
+}
+function resetSeverity(group){
+  severityBase=group?.base||0;
+  if(severityBase)damageType=0;
+  severityTools.hidden=!severityBase;
+  for(const button of severityButtons)button.setAttribute("aria-pressed","false");
+}
+severityTools.addEventListener("pointerdown",event=>{
+  if(event.target.closest("button"))event.preventDefault();
+});
+severityButtons.forEach((button,index)=>{
+  button.onclick=()=>{
+    if(!severityBase)return;
+    damageType=severityBase+index;
+    for(const option of severityButtons)option.setAttribute("aria-pressed",String(option===button));
+    el("addUnknown").hidden=true;
+    el("scanMessage").textContent="当前程度："+button.textContent;
+    updateScanTotal();renderCodes();
+  };
+});
+function requireSeverity(){
+  if(!severityBase || damageType || scanLookup)return true;
+  el("scanMessage").textContent="请先选择轻、中或重，再录入条码。";
+  return false;
+}
 let selectedPosition="";
 function selectPosition(value){
   selectedPosition=value;
   for(const button of el("positionTools").querySelectorAll("button"))
     button.setAttribute("aria-pressed",String(button.textContent===value));
 }
-el("positionTools").onclick=event=>{
-  const value=event.target.textContent;
-  if(scanId===14 && filmPositions.includes(value)){
-    selectPosition(selectedPosition===value?"":value);
-    if(!manual)el("gunInput").focus();
+const positionTools = el("positionTools");
+positionTools.addEventListener("pointerdown", event => {
+  if (event.target.closest("button")) event.preventDefault();
+});
+positionTools.onclick = event => {
+  const button = event.target.closest("button");
+  const value = button?.textContent.trim();
+  if (scanId === 14 && filmPositions.includes(value)) {
+    selectPosition(selectedPosition === value ? "" : value);
   }
 };
 function savePosition(code,value){
   if(value)(draft.positions ||= {})["code:"+code]=value;
   else if(draft.positions)delete draft.positions["code:"+code];
 }
-const damageTitle=(type,id=scanId)=>id+"."+type+" "+names[id-1]+"（"+subtypeNames[id][type-1]+"）";
+const damageTitle=(type,id=scanId)=>{
+  const title=shellSubtypeTitles[id]?.[type-1] ?? names[id-1]+"（"+subtypeNames[id][type-1]+"）";
+  return id+"."+type+" "+title;
+};
 const typeOfDamage=(round,code)=>round.damageTypes?.["code:"+code]||0;
 function setDamageType(code,type){
   if(type)(draft.damageTypes ||= {})["code:"+code]=type;
@@ -54,21 +93,29 @@ function damageDetail(round,id){
   return details.join(" · ");
 }
 function updateScanTotal(){
-  el("scanCountLabel").textContent=damageType?"本轮"+subtypeNames[scanId][damageType-1]+"已扫码":"本轮本项已扫码";
-  el("scanCount").textContent=damageType?(draft.codes?.[scanId]||[]).filter(code=>typeOfDamage(draft,code)===damageType).length:draft.counts[scanId-1];
+  const codes = draft.codes?.[scanId] || [];
+  const missing = Math.max(0, (draft.counts[scanId - 1] || 0) - codes.length);
+  el("scanCountLabel").textContent = damageType
+    ? "本轮" + subtypeNames[scanId][damageType - 1] + "已扫码"
+    : "本轮本项已扫码" + (missing ? "（另有无码 " + missing + " 件）" : "");
+  el("scanCount").textContent = damageType
+    ? codes.filter(code => typeOfDamage(draft, code) === damageType).length
+    : codes.length;
 }
 // 用户只在进入第 14 项时选择一次，之后沿用原有连续扫码页面。
 el("damagePrompt").addEventListener("close",()=>{
-  if(!canWrite()||!isEnabled(classificationParent)||location.hash!=="#editor")return;
+  if(!canWrite()||!isEnabled(classificationParent)||el("editor").hidden)return;
   const choice=el("damagePrompt").returnValue;
-  if(choice==="yes")location.hash="damage/"+classificationParent;
-  if(choice==="no")location.hash="scan/"+classificationParent;
+  if(choice==="yes")location.hash=scanPath("damage/"+classificationParent);
+  if(choice==="no")location.hash=scanPath("scan/"+classificationParent);
 });
 function showSubtypeChoices(id){
   el("damageHeading").textContent=names[id-1]+"分类";
-  el("damageChoices").replaceChildren(...subtypeNames[id].map((_,i)=>{
-    const link=boardNode("a",damageTitle(i+1,id),"scanLink");
-    link.href="#scan/"+id+"/"+(i+1);
+  const choices=id===28?[2,1]:(id===35||id===36)?[1,4]:subtypeNames[id].map((_,i)=>i+1);
+  el("damageChoices").replaceChildren(...choices.map(type=>{
+    const title=id===28?(type===2?"点状":"普通"):(id===35||id===36)?(type===1?"点状凹坑":"普通凹坑"):damageTitle(type,id);
+    const link=boardNode("a",title,"scanLink");
+    link.href=scanPath("scan/"+id+"/"+type);
     return link;
   }));
 }

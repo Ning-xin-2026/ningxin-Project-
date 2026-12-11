@@ -5,39 +5,13 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>品质管理 · Safe launch不良品数据汇总</title>
     <link rel="stylesheet" href="style.css" />
-    <link rel="stylesheet" href="glass.css" />
+    <link rel="stylesheet" href="glass.css?v=clear-text" />
   </head>
   <body>
     <div class="coastScene" aria-hidden="true">
       <div class="coastPhoto"></div>
       <div class="coastLight"></div>
     </div>
-    <!-- 玻璃边缘折射滤镜 -->
-    <svg
-      width="0"
-      height="0"
-      aria-hidden="true"
-      focusable="false"
-      style="position: absolute"
-    >
-      <defs>
-        <filter id="glassEdge" x="-15%" y="-15%" width="130%" height="130%">
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency=".014 .026"
-            numOctaves="1"
-            result="ripple"
-          />
-          <feDisplacementMap
-            in="SourceGraphic"
-            in2="ripple"
-            scale="8"
-            xChannelSelector="R"
-            yChannelSelector="G"
-          />
-        </filter>
-      </defs>
-    </svg>
     <!-- 站内导航和当前用户 -->
     <header id="workspaceHeader" hidden>
       <button id="backButton" type="button" aria-label="返回上一页">
@@ -117,6 +91,7 @@
           <button id="viewCodes" type="button" aria-pressed="false">不良品条码收集</button>
           <button id="reloadTables" type="button">刷新</button></div>
         <label id="shiftPicker" hidden>日期与班次 <select id="viewShift"></select></label>
+          <div class="excelLinks"><a href="/api/excel/log" download>下载日志表</a><a href="/api/excel/codes" download>下载条码表</a></div>
         <p id="viewStatus" role="status"></p><div id="viewGrid" tabindex="0" aria-label="数据表，可横向滚动"></div>
       </section>
       <!-- 汇总盘容器，由统计脚本填充 -->
@@ -163,6 +138,9 @@
           <div id="positionTools" class="viewTools" role="group" aria-label="记录位置" hidden><span>记录位置</span>
             <button type="button" aria-pressed="false">上</button><button type="button" aria-pressed="false">中</button><button type="button" aria-pressed="false">下</button>
           </div>
+          <div id="severityTools" class="viewTools" role="group" aria-label="记录程度" hidden><span>记录程度</span>
+            <button type="button" aria-pressed="false">轻</button><button type="button" aria-pressed="false">中</button><button type="button" aria-pressed="false">重</button>
+          </div>
           <div class="scanTotals"><span id="scanCountLabel">本轮本项已扫码</span><span><strong id="scanCount">0</strong> 件</span></div>
           <div id="lastReceipt" role="status" hidden></div>
           <p id="scanMessage" role="status"></p>
@@ -207,6 +185,7 @@
                 <span class="chip" id="catalogCount">34 项</span>
               </div>
               <p><span id="entryHint"></span></p>
+              <a id="editLookup" class="scanLink" hidden>扫码找问题件</a>
               <div id="fields"></div>
             </section>
           </div>
@@ -240,7 +219,6 @@
             <h2>已保存轮次</h2>
             <a id="newRecord" href="#editor">填入不良</a>
           </div>
-          <div class="excelLinks"><a href="/api/excel/log" download>下载日志表</a><a href="/api/excel/codes" download>下载条码表</a></div>
           <small id="syncNotice" role="status"></small>
           <p id="recordNotice" role="status"></p>
           <div id="list"></div>
@@ -249,19 +227,19 @@
     </main>
     <script src="vendor/jsQR.js"></script>
     <!-- 按依赖顺序加载各功能，最后由 main 初始化页面。 -->
-    <script src="js/catalog-seed.js"></script>
-    <script src="js/state.js"></script>
+    <script src="js/catalog-seed.js?v=pit-type-2"></script>
+    <script src="js/state.js?v=stable-draft-id"></script>
     <script src="js/entry.js"></script>
-    <script src="js/shared.js"></script>
-    <script src="js/dashboard.js"></script>
-    <script src="js/navigation.js"></script>
-    <script src="js/damage.js"></script>
-    <script src="js/scanner.js"></script>
-    <script src="js/tables.js"></script>
+    <script src="js/shared.js?v=stable-draft-id"></script>
+    <script src="js/dashboard.js?v=pit-rings-3"></script>
+    <script src="js/navigation.js?v=draft-lease"></script>
+    <script src="js/damage.js?v=shell-grade"></script>
+    <script src="js/scanner.js?v=mobile-camera-1"></script>
+    <script src="js/tables.js?v=shell-grade"></script>
     <script src="js/catalog.js"></script>
-    <script src="js/router.js"></script>
-    <script src="js/records.js"></script>
+    <script src="js/router.js?v=jinbo-shell-entry-1"></script>
+    <script src="js/records.js?v=stable-draft-id"></script>
     <script src="js/end-day.js"></script>
-    <script src="js/main.js"></script>
+    <script src="js/main.js?v=draft-lease"></script>
   </body>
 </html>

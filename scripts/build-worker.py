@@ -11,5 +11,5 @@ for p in sorted(public.rglob('*')):
 target=public/'server/index.js'
 target.parent.mkdir(exist_ok=True)
 # 服务端与前端使用同一套编号和默认名称。
-extras=(public/'js/catalog-seed.js').read_text()+'\n'+(root/'worker/catalog.mjs').read_text()+'\n'+(root/'worker/excel.mjs').read_text()+'\n'+(root/'worker/archive.mjs').read_text()+'\n'+(root/'worker/rounds.mjs').read_text()+'\n'
-target.write_text(extras+'const assets='+json.dumps(assets,separators=(',',':'))+';\n'+(root/'worker/service.mjs').read_text())
+extras=(public/'js/catalog-seed.js').read_text(encoding="utf-8")+'\n'+(root/'worker/catalog.mjs').read_text(encoding="utf-8")+'\n'+(root/'worker/excel.mjs').read_text(encoding="utf-8")+'\n'+(root/'worker/archive.mjs').read_text(encoding="utf-8")+'\n'+(root/'worker/rounds.mjs').read_text(encoding="utf-8")+'\n'
+target.write_text(extras+'const assets='+json.dumps(assets,separators=(',',':'))+';\n'+(root/'worker/service.mjs').read_text(encoding="utf-8"),encoding='utf-8')

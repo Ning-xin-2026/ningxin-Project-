@@ -6,13 +6,44 @@ let scanId = 0,
   stream = null,
   frame = 0;
 const video = el("scanVideo");
+// 桌面扫码页仅接收扫码枪或手动输入，手机和平板才请求镜头。
+const cameraOnMobile = navigator.userAgentData?.mobile ||
+  /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 let digitalZoom = 1;
+const cameraWindow = video.closest(".cameraWindow");
+const rotateCamera = document.createElement("button");
+rotateCamera.type = "button";
+rotateCamera.textContent = "旋转画面";
+rotateCamera.disabled = true;
+el("refocus").after(rotateCamera);
+let cameraAngle = 0;
+try {
+  const savedAngle = Number(localStorage.getItem("qualityCameraAngle"));
+  if ([0, 90, 180, 270].includes(savedAngle)) cameraAngle = savedAngle;
+} catch {}
+function updateCameraPreview() {
+  const sideways = cameraAngle % 180 !== 0;
+  video.style.inset = "50% auto auto 50%";
+  video.style.width = sideways ? cameraWindow.clientHeight + "px" : "100%";
+  video.style.height = sideways ? cameraWindow.clientWidth + "px" : "100%";
+  video.style.transform = "translate(-50%, -50%) rotate(" + cameraAngle + "deg) scale(" + digitalZoom + ")";
+}
+rotateCamera.onclick = () => {
+  cameraAngle = (cameraAngle + 90) % 360;
+  try { localStorage.setItem("qualityCameraAngle", String(cameraAngle)); } catch {}
+  updateCameraPreview();
+};
+window.addEventListener("resize", () => { if (stream) updateCameraPreview(); });
 let manual = false;
+let scanLookup = false;
+let locatedCode = "";
 
 // 浏览器未开放镜头变焦时，对预览和解码帧作同样的中央裁切。
 function resetLens() {
   digitalZoom = 1;
-  video.style.transform = "";
+  updateCameraPreview();
+  rotateCamera.disabled = true;
   el("zoom").textContent = "1×";
   el("zoom").disabled = el("refocus").disabled = true;
 }
@@ -31,7 +62,7 @@ el("zoom").onclick = async () => {
   }
   if (stream?.getVideoTracks()[0] !== track) return;
   digitalZoom = applied ? 1 : scale;
-  video.style.transform = "scale("+digitalZoom+")";
+  updateCameraPreview();
   el("zoom").textContent = scale+"×";
   el("zoom").disabled = false;
 };
@@ -90,6 +121,10 @@ el("copyCodes").onclick=async()=>{
 function renderCodes() {
   const list=el("codeList");
   list.replaceChildren();
+  if (scanLookup || locatedCode) {
+    renderLocatedCode(list);
+    return;
+  }
   const started=draft.scanStarted?.[scanId];
   el("codeCreated").textContent=started ? "创建时间 "+clockFormat.format(started) : "";
   const codes=draft.codes?.[scanId] || [];
@@ -103,21 +138,94 @@ function renderCodes() {
     copy.onclick=async()=>{try{await navigator.clipboard.writeText(code);el("scanMessage").textContent="已复制产品码";}catch{el("scanMessage").textContent="请长按产品码复制";}};
     row.append(boardNode("span",scanId===14?filmCodeText(draft,code):code),boardNode("small","扫码次数 "+(draft.scanHits?.["code:"+code] || 1)),copy);
     if(scanId!==14 && subtypeNames[scanId] && typeOfDamage(draft,code))row.append(boardNode("small",subtypeNames[scanId][typeOfDamage(draft,code)-1]));
-    if(canDelete()){
-      const remove=boardNode("button","删除","removeRound");
-      remove.onclick=async()=>{
-        if(!canDelete() || !codes.includes(code) || !await confirmDelete("从本轮本项删除此码？\n"+code))return;
-        if(!await authorizeWrite(true) || draft.codes?.[scanId]!==codes || !codes.includes(code))return;
-        codes.splice(codes.indexOf(code),1);draft.counts[scanId-1]--;
-        setDamageType(code,0);savePosition(code,"");
-        if(draft.scanHits)delete draft.scanHits["code:"+code];
-        persist(); renderCodes();updateScanTotal();
-        showReceipt("已删除",code);
-      };
-      row.append(remove);
-    }
+    if(canWrite()) row.append(codeRemoveButton(scanId, code));
     list.append(row);
   }
+  renderUnknownRow(list);
+}
+function codeRemoveButton(id, code) {
+  const round = draft;
+  const remove = boardNode("button", "删除", "removeRound");
+  remove.type = "button";
+  remove.onclick = async () => {
+    const codes = round.codes?.[id];
+    if (!canWrite() || !codes?.includes(code)) return;
+    remove.disabled = true;
+    try {
+      if (!await confirmDelete("删除「" + itemName(id, round) + "」里的这条码？\n" + code) ||
+          !await authorizeWrite() || draft !== round || !codes.includes(code)) return;
+      codes.splice(codes.indexOf(code), 1);
+      requestBarcodeLease([code],editing?.record.id||"",round,"release").catch(()=>{});
+      round.counts[id - 1]--;
+      for (const map of [round.damageTypes, round.positions, round.scanHits, round.codeTimes]) {
+        if (map) delete map["code:" + code];
+      }
+      locatedCode = "";
+      persist();
+      renderCodes();
+      if (!scanLookup) updateScanTotal();
+      showReceipt(editing ? "已从修改草稿移除，返回本轮后保存" : "已删除", code);
+    } finally {
+      remove.disabled = false;
+    }
+  };
+  return remove;
+}
+
+function codeOwners(code) {
+  return names.flatMap((_, i) => draft.codes?.[i + 1]?.includes(code) ? [i + 1] : []);
+}
+
+function renderLocatedCode(list) {
+  el("codeCreated").textContent = "";
+  el("copyCodes").disabled = true;
+  el("copyNotice").textContent = "";
+  el("copyFallback").hidden = true;
+  if (!locatedCode) return;
+  const owners = codeOwners(locatedCode);
+  for (const id of owners) {
+    const row = boardNode("div", null, "codeRow");
+    const subtype = subtypeNames[id]?.[typeOfDamage(draft, locatedCode) - 1];
+    const position = draft.positions?.["code:" + locatedCode];
+    const label = [id + ". " + itemName(id, draft), subtype, position].filter(Boolean).join(" · ");
+    row.append(boardNode("strong", label), boardNode("span", locatedCode));
+    if (canWrite()) row.append(codeRemoveButton(id, locatedCode));
+    list.append(row);
+  }
+  if (!scanLookup) {
+    const reset = boardNode("button", "显示本项全部条码");
+    reset.type = "button";
+    reset.onclick = () => { locatedCode = ""; renderCodes(); };
+    list.append(reset);
+  }
+}
+// 无码补录按项目计件，删除前重新确认草稿和无码数量。
+function renderUnknownRow(list) {
+  const round = draft;
+  const id = scanId;
+  const missing = () => (round.counts[id - 1] || 0) - (round.codes?.[id]?.length || 0);
+  if (damageType || missing() <= 0) return;
+  const row = boardNode("div", null, "codeRow");
+  row.append(boardNode("span", "无码补录 " + missing() + " 件"));
+  if (canDelete()) {
+    const remove = boardNode("button", "删除 1 件", "removeRound");
+    remove.type = "button";
+    remove.onclick = async () => {
+      remove.disabled = true;
+      try {
+        if (!canDelete() || !await confirmDelete("删除本项 1 件无码补录？") ||
+            !await authorizeWrite(true) || draft !== round || scanId !== id || missing() <= 0) return;
+        round.counts[id - 1]--;
+        persist();
+        renderCodes();
+        updateScanTotal();
+      } finally {
+        remove.disabled = false;
+      }
+    };
+    row.append(remove);
+  }
+  list.append(row);
 }
 function markStarted(){
   const started=draft.scanStarted ||= {};
@@ -184,10 +292,74 @@ function chooseCategory(code, owners) {
   el("classifyTitle").focus();
 }
 
+let pendingHistoryChecks=0;
+document.addEventListener("click",event=>{
+  if(!pendingHistoryChecks || el("scanner").hidden ||
+     !event.target.closest(".scanFooter a, #backButton"))return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  el("scanMessage").textContent="正在核对历史条码，请稍候再返回。";
+},true);
+async function scanHistory(codes){
+  pendingHistoryChecks++;
+  el("scanMessage").textContent="正在核对历史条码…";
+  try{return await requestBarcodeLease(codes,editing?.record.id||"",draft);}
+  catch{return null;}
+  finally{pendingHistoryChecks--;}
+}
+
+function scanLocation(){
+  return {round:draft,id:scanId,type:damageType,position:selectedPosition,address:location.hash,actor:username};
+}
+function stillScanning(scope){
+  return draft===scope.round && scanId===scope.id && damageType===scope.type &&
+    location.hash===scope.address && username===scope.actor && canWrite();
+}
+// 校验先于联网查重。修改轮次时仍可定位已保存的历史格式条码。
+function isProductCode(code){return /^0ZZ[A-Z0-9]{21}$/i.test(code);}
+function reportInvalidCode(){
+ const message="扫错码 · 请扫以 0ZZ 开头的 24 位产品码";
+ showReceipt(message, ""); el("scanMessage").textContent=message;
+ void acknowledgeScan(false,false,true);
+}
+async function recordScannedCode(raw){
+  const code=raw.trim();
+  if(!code || !canWrite() || classifyDialog.open || el("deleteDialog").open)return;
+  if(!requireSeverity())return;
+  if(!isProductCode(code) && !(scanLookup && codeOwners(code).length)){reportInvalidCode();return;}
+  if(scanLookup || codeOwners(code).length){
+    countCode(code);
+    return;
+  }
+  if(!isEnabled(scanId))return;
+  const scope=scanLocation();
+  const matches=await scanHistory([code]);
+  if(!stillScanning(scope))return;
+  if(matches?.length){
+    showReceipt(matches[0].pendingOwner?"其他人正在录入 · 本次不计数":"历史重复码 · 本次不计数",code);
+    el("scanMessage").textContent=barcodeMatchText(matches[0]);
+    acknowledgeScan(false,true);
+    return;
+  }
+  countCode(code,{position:scope.position});
+  if(!matches)el("scanMessage").textContent+=" · 待联网核对，保存时会再次查重。";
+}
+
 // 扫码枪和相机共用计数入口；先检查整轮归属，再处理同项重复。
-function countCode(raw, {batch = false} = {}) {
+function countCode(raw, {batch = false, position = selectedPosition} = {}) {
   const code = raw.trim();
-  if (!code || !isEnabled(scanId) || !canWrite() || classifyDialog.open || el("deleteDialog").open) return;
+  if (!code || (!scanLookup && !scanItemAvailable(scanId)) || !canWrite() || classifyDialog.open || el("deleteDialog").open) return;
+  if (editing && !batch && (scanLookup || codeOwners(code).length)) {
+    locatedCode = code;
+    const found = codeOwners(code).length > 0;
+    renderCodes();
+    showReceipt(found ? "已定位本轮不良件" : "本轮没有此条码", code);
+    if (found) acknowledgeScan(false,true);
+    el("scanMessage").textContent = "";
+    return;
+  }
+  if (!isEnabled(scanId)) return;
+  locatedCode = "";
   const codes = (draft.codes ||= {});
   const owners = names.flatMap((_, i) =>
     codes[i + 1]?.includes(code) ? [i + 1] : [],
@@ -210,11 +382,12 @@ function countCode(raw, {batch = false} = {}) {
   markStarted();
   (draft.codeTimes ||= {})["code:"+code] = Date.now();
   if(subtypeNames[scanId])setDamageType(code,damageType);
-  if(scanId===14)savePosition(code,selectedPosition);
+  if(scanId===14)savePosition(code,position);
   seen.push(code);
   draft.counts[scanId - 1]++;
   if (batch) return;
-  persist();renderCodes();showReceipt("已计入 +1",code); acknowledgeScan();
+  showReceipt("已计入 +1",code); acknowledgeScan();
+  persist();renderCodes();
   updateScanTotal();
   el("scanMessage").textContent =
     "已计入 1 件 · " + code + " · " + el("status").textContent;
@@ -231,28 +404,34 @@ function splitManualCodes(text) {
 }
 
 // 整轮已录入的原码和本次粘贴内的重复码都保留原有归属。
-el("scanForm").onsubmit = (e) => {
+el("scanForm").onsubmit = async (e) => {
   e.preventDefault();
-  if (!isEnabled(scanId) || !canWrite() || classifyDialog.open || el("deleteDialog").open) return;
+  if ((!scanLookup && !scanItemAvailable(scanId)) || !canWrite() || classifyDialog.open || el("deleteDialog").open) return;
+  if(!requireSeverity())return;
   const input = el("scanInput");
   const incoming = splitManualCodes(input.value);
   if (!incoming.length) return;
-  if (incoming.some(code => code.length > 2048 || (/^0ZZ/i.test(code) && code.slice(3).toUpperCase().includes("0ZZ") && code.length !== 24))) {
-    el("scanMessage").textContent = "有一段无法拆成完整的产品码，请每行放一个码后重试。";
+  if(incoming.some(code=>!isProductCode(code) && !(scanLookup && codeOwners(code).length))){
+    reportInvalidCode();
     return;
   }
+  if (scanLookup && incoming.length !== 1) {
+    el("scanMessage").textContent = "扫码定位时每次输入一个产品码。";
+    return;
+  }
+  input.value = "";
   if (incoming.length === 1) {
-    countCode(incoming[0]);
+    await recordScannedCode(incoming[0]);
   } else {
-    const seen = new Set(Object.values(draft.codes || {}).flat());
-    const freshCodes = [];
-    for (const code of incoming) {
-      if (seen.has(code)) continue;
-      seen.add(code);
-      freshCodes.push(code);
-    }
-    for (const code of freshCodes) countCode(code, {batch: true});
+    if (!isEnabled(scanId)) return;
+    const scope=scanLocation();
+    const pending=[...new Set(incoming)].filter(code=>!codeOwners(code).length);
+    const matches=await scanHistory(pending);
+    if(!stillScanning(scope))return;
+    const blocked=new Set(matches?.map(match=>match.code));
+    const freshCodes=pending.filter(code=>!blocked.has(code)&&!codeOwners(code).length);
     if (freshCodes.length) {
+      for(const code of freshCodes)countCode(code,{batch:true,position:scope.position});
       persist();
       renderCodes();
       updateScanTotal();
@@ -262,9 +441,10 @@ el("scanForm").onsubmit = (e) => {
       acknowledgeScan(false,true);
     }
     el("scanMessage").textContent = "新增 " + freshCodes.length + " 条，跳过重复 " +
-      (incoming.length - freshCodes.length) + " 条。";
+      (incoming.length - freshCodes.length) + " 条。" +
+      (matches?.length ? " 首个重复："+barcodeMatchText(matches[0]) : "")+
+      (matches ? "" : " 待联网核对，保存时会再次查重。");
   }
-  input.value = "";
   if (!classifyDialog.open) input.focus();
 };
 
@@ -272,6 +452,38 @@ el("scanForm").onsubmit = (e) => {
 const scanChime = el("scanChime");
 let feedbackSequence = 0;
 let audioPrimed = false;
+let feedbackAudio;
+function unlockFeedbackAudio() {
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!Audio) return;
+  try {
+    feedbackAudio ||= new Audio();
+    if (feedbackAudio.state !== "running") feedbackAudio.resume().catch(() => {});
+  } catch {}
+}
+document.addEventListener("click", event => {
+  if (!el("scanner").hidden || event.target.closest(".scanLink")) unlockFeedbackAudio();
+}, true);
+
+function playFeedbackTone(duplicate,invalid) {
+  if (feedbackAudio?.state !== "running") return false;
+  const now = feedbackAudio.currentTime;
+  const frequencies = invalid ? [220,220,220] : duplicate ? [440, 294] : [659, 988];
+  frequencies.forEach((frequency, index) => {
+    const start = now + index * 0.10;
+    const tone = feedbackAudio.createOscillator();
+    const gain = feedbackAudio.createGain();
+    tone.frequency.value = frequency;
+    gain.gain.setValueAtTime(0.001, start);
+    gain.gain.exponentialRampToValueAtTime(0.85, start + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.13);
+    tone.connect(gain);
+    gain.connect(feedbackAudio.destination);
+    tone.start(start);
+    tone.stop(start + 0.14);
+  });
+  return true;
+}
 document.addEventListener("click", async event => {
   if (audioPrimed || !event.target.closest(".scanLink")) return;
   const turn = ++feedbackSequence;
@@ -286,7 +498,7 @@ document.addEventListener("click", async event => {
   }
 }, true);
 
-async function acknowledgeScan(test = false, duplicate = false) {
+async function acknowledgeScan(test = false, duplicate = false, invalid = false) {
   const turn = ++feedbackSequence;
   let vibration = "当前浏览器未提供网页震动接口";
   try {
@@ -295,8 +507,12 @@ async function acknowledgeScan(test = false, duplicate = false) {
     }
   } catch {}
   try {
+    if (playFeedbackTone(duplicate,invalid)) {
+      el("feedbackState").textContent = test ? "提示音已开始播放 · " + vibration : "";
+      return;
+    }
     // 复用已解锁的播放器，重扫时切换到低音下降音色。
-    const source = duplicate ? "audio/scan-repeat.wav" : "audio/scan-ok-chime.wav";
+    const source = invalid ? "audio/scan-invalid.wav" : duplicate ? "audio/scan-repeat.wav" : "audio/scan-ok-chime.wav";
     if (scanChime.getAttribute("src") !== source) scanChime.src = source;
     scanChime.volume = 1;
     scanChime.currentTime = 0;
@@ -334,7 +550,8 @@ function decodeProduct(pixels) {
 }
 // 请求后置相机，用户切页后即使授权返回也要释放相机。
 async function startCamera() {
-  if (!scanId || !canWrite() || stream) return;
+  if (!cameraOnMobile) return;
+  if ((!scanId && !scanLookup) || !canWrite() || stream) return;
   const session = ++cameraSession;
   el("camera").disabled = true;
   el("cameraState").textContent = "正在打开后置相机…";
@@ -350,10 +567,12 @@ async function startCamera() {
     stream = cam;
     video.srcObject = cam;
     video.hidden = false;
+    updateCameraPreview();
     await video.play();
     if (session !== cameraSession) return;
     el("camera").disabled = false;
     el("zoom").disabled = el("refocus").disabled = false;
+    rotateCamera.disabled = false;
     focusLens(false);
     el("camera").textContent = "暂停相机";
     el("cameraState").textContent = "连续扫码中";
@@ -382,7 +601,7 @@ async function startCamera() {
         ctx.drawImage(video,(video.videoWidth-w)/2,(video.videoHeight-h)/2,w,h,0,0,canvas.width,canvas.height);
         const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
         const code = decodeProduct(pixels);
-        if (code && code !== previous && /^0ZZ/i.test(code)) countCode(code);
+        if (code && code !== previous) void recordScannedCode(code);
         if(code){ previous=code;lastSeen=now; } else if(now-lastSeen>650)previous="";
       }
       frame = requestAnimationFrame(decode);
@@ -401,29 +620,48 @@ async function startCamera() {
 function setScanMode(isManual){
   manual=isManual;
   el("scanForm").hidden=!manual;
-  el("addUnknown").hidden=Boolean(damageType);
+  el("addUnknown").hidden=scanLookup || Boolean(severityBase) || Boolean(damageType) || !isEnabled(scanId);
+  el("scanForm").querySelector("button").textContent = scanLookup ? "定位" : "添加";
   el("autoTools").hidden=manual;
   el("autoMode").setAttribute("aria-pressed",String(!manual));
   el("manualMode").setAttribute("aria-pressed",String(manual));
-  document.querySelector(".cameraWindow").hidden=manual;
+  document.querySelector(".cameraWindow").hidden=manual || !cameraOnMobile;
+  for (const control of [el("camera"), el("zoom"), el("refocus"), rotateCamera]) {
+    control.hidden = !cameraOnMobile;
+  }
   renderCodes();
   if(manual){stopCamera();el("scanInput").focus();}
   else {startCamera();el("gunInput").focus();}
 }
 // 缺少产品码的实物按父项计数，服务端在确认时记录补录人和时间。
 el("addUnknown").onclick=()=>{
-  if(!manual||damageType||!canWrite()||!isEnabled(scanId))return;
+  if(!manual||severityBase||damageType||!canWrite()||!isEnabled(scanId))return;
   draft.counts[scanId-1]++;
-  persist();updateScanTotal();
+  persist();renderCodes();updateScanTotal();
   const missing=draft.counts[scanId-1]-(draft.codes?.[scanId]?.length||0);
   el("scanMessage").textContent="本项无码 "+missing+" 件，确认时登记填写人和时间";
 };
 el("autoMode").onclick=()=>{if(manual)setScanMode(false);};
 el("manualMode").onclick=()=>{if(!manual)setScanMode(true);};
 el("camera").onclick=()=>stream ? stopCamera() : startCamera();
+// 三段计时从浏览器收到首个字符开始，查重往返包含在回车后的总耗时里。
+let gunFirstInput, gunSequence=0;
+el("gunInput").addEventListener("input",()=>{gunFirstInput ??= performance.now();});
+const gunTiming=document.createElement("small");
+el("gunForm").after(gunTiming);
 el("gunForm").onsubmit=e=>{
   e.preventDefault();
-  countCode(el("gunInput").value);
+  const entered=performance.now(), first=gunFirstInput, seq=++gunSequence;
+  gunFirstInput=undefined;
+  void recordScannedCode(el("gunInput").value).finally(()=>{
+    const done=performance.now();
+    setTimeout(()=>{
+      if(seq!==gunSequence)return;
+      const checks=performance.getEntriesByType("resource").filter(r=>r.name.split("?")[0]===location.origin+"/api/barcode-check" && r.startTime>=entered && r.responseEnd<=done);
+      const ms=n=>Math.round(n)+"ms";
+      gunTiming.textContent="输码到回车 "+(first===undefined?"—":ms(entered-first))+" · 回车到处理完 "+ms(done-entered)+(checks.length===1?" · 查重往返 "+ms(checks[0].duration):"");
+    },0);
+  });
   el("gunInput").value="";
 };
 // 浏览器离开当前文档时也释放摄像头。

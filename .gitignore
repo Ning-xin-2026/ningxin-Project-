@@ -5,3 +5,10 @@
 /.env.*
 /.dev.vars
 /.dev.vars.*
+node_modules/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.pem
+*.key

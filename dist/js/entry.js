@@ -14,7 +14,14 @@ function refresh() {
   );
 }
 
-// 新轮次点填入进入扫码；历史记录允许手动修正已有数量。
+function scanPath(path) {
+  return editing ? "#edit/" + editing.key.slice(rowPrefix.length) + "/" + path : "#" + path;
+}
+function scanItemAvailable(id) {
+  return isEnabled(id) || Boolean(editing && draft.counts[id - 1]);
+}
+
+// 新增和修改共用扫码入口。
 function buildCounter(id) {
   const i = id - 1;
   const name = id + ". " + itemName(id, draft);
@@ -36,61 +43,22 @@ function buildCounter(id) {
   }
   const node = document.createElement("div");
   node.className = "item";
-  if (!isEnabled(id)) {
-    node.append(label,boardNode("small",draft.counts[i]+" 件 · 已停用"));
+  if (!scanItemAvailable(id)) {
+    node.append(label, boardNode("small", draft.counts[i] + " 件 · 已停用"));
     return node;
   }
-  if (!editing) {
-    const link = boardNode("a", "填入", "scanLink");
-    link.href = "#scan/" + id;
-    if(subtypeNames[id])link.onclick=event=>{
-      event.preventDefault();
-      classificationParent=id;
-      el("damageQuestion").textContent=names[id-1]+"是否分类？";
-      const dialog=el("damagePrompt");
-      dialog.returnValue="cancel";
-      dialog.showModal();
-    };
-    link.setAttribute("aria-label", "填入 " + name);
-    node.append(
-      label,
-      boardNode("small", draft.counts[i] + " 件"),
-      link,
-    );
-    return node;
-  }
-  const step = boardNode("div", null, "step");
-  const minus = boardNode("button", "−");
-  const plus = boardNode("button", "+");
-  const value = document.createElement("input");
-  value.inputMode = "numeric";
-  value.maxLength = 9;
-  value.setAttribute("aria-label", name + "数量");
-  minus.setAttribute("aria-label", "减少" + name);
-  plus.setAttribute("aria-label", "增加" + name);
-  step.append(minus, value, plus);
-  node.append(label, step);
-  function update(n, allowBlank = false) {
-    if (!canWrite()) return;
-    draft.counts[i] = n;
-    value.value = allowBlank ? "" : String(n);
-    minus.disabled = n === 0;
-    plus.disabled = n === 999999999;
-    refresh();
-    persist();
-  }
-  value.value = draft.counts[i];
-  minus.disabled = draft.counts[i] === 0;
-  plus.disabled = draft.counts[i] === 999999999;
-  minus.onclick = () => update(draft.counts[i] - 1);
-  plus.onclick = () => update(draft.counts[i] + 1);
-  value.onfocus = () => value.select();
-  value.oninput = () => {
-    if (/^\d{0,9}$/.test(value.value))
-      update(Number(value.value), value.value === "");
-    else value.value = draft.counts[i];
+  const link = boardNode("a", "填入", "scanLink");
+  link.href = scanPath("scan/" + id);
+  if (isEnabled(id) && subtypeNames[id]) link.onclick = event => {
+    event.preventDefault();
+    classificationParent = id;
+    el("damageQuestion").textContent = name + "是否分类？";
+    const dialog = el("damagePrompt");
+    dialog.returnValue = "cancel";
+    dialog.showModal();
   };
-  value.onblur = () => (value.value = draft.counts[i]);
+  link.setAttribute("aria-label", "填入 " + name);
+  node.append(label, boardNode("small", draft.counts[i] + " 件"), link);
   return node;
 }
 

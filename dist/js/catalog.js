@@ -14,7 +14,7 @@ function applyCatalog(data){
   if(!el("records").hidden)renderRecords();
   if(!el("board").hidden)renderBoard();
   if(location.hash.startsWith("#scan/") && el("scanner").hidden && isEnabled(Number(location.hash.slice(6))))route();
-  else if((!el("damage").hidden&&!isEnabled(classificationParent))||(scanId&&!isEnabled(scanId)))location.hash="editor";
+  else if((!el("damage").hidden&&!isEnabled(classificationParent))||(scanId&&!scanItemAvailable(scanId)))location.hash=editing ? "#edit/"+editing.key.slice(rowPrefix.length) : "#editor";
 }
 async function syncCatalog(){
   const version=++catalogVersion;

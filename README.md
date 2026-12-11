@@ -1,24 +1,38 @@
-# 品质管理 · IDEA 本地联调版
+# 品质管理 Safe Launch 不良品统计工作台
 
-克隆仓库后，用 IDEA 的 File → Open 打开此目录。安装 Node.js 22 或更高版本，在 IDEA 的 Terminal 运行：
+前端用原生 HTML、CSS 和 JavaScript。后端用 Node.js 和 SQLite。整套项目可以在 IntelliJ IDEA 中打开，浏览器和数据库都在本机运行。
 
-```sh
-node scripts/local-dev.mjs
-```
+## 拉取后运行
 
-打开终端显示的 http://127.0.0.1:8080 。宁欣、一亮、大茹、进博均使用终端显示的本次测试密码。服务只监听本机。按 Ctrl+C 停止。前端改完刷新浏览器，后端改完重启命令。本地轮次和归档记录使用 local-data/quality.sqlite，目录配置使用 local-data/store.json。这些数据与线上站点独立。
+1. 安装 **Node.js 24 或以上**。在 IntelliJ IDEA 选择 **Get from VCS**，输入 `https://github.com/Ning-xin-2026/ningxin-Project-.git`，克隆并打开项目根目录。
+2. 在 IDEA 底部 **Terminal** 执行 `npm start`。装有 Node.js 插件并配置 Node 解释器时，也可以运行「品质工作台」配置。项目没有 npm 第三方依赖。
+3. 打开 `http://127.0.0.1:8080`。登录密码是终端显示的本机临时密码。可以用「宁欣」验证完整流程，也可用「一亮」「大茹」「进博」「建军」「丁工」核对角色。
+4. 前端改完刷新网页。后端改完先按 Ctrl+C，再重新运行 `npm start`。重启后临时密码会更新，本机记录继续保存在 `local-data/`。
 
-## 顺着一轮数据读代码
+本机默认只监听回环地址。要用手机真机测试相机，需要浏览器认可的 HTTPS 环境。本机可以先用外接扫码枪或手动录入验证。
 
-1. dist/js/scanner.js 从相机、扫码枪、手动输入收码；state.js 保存当前账号的浏览器草稿。
-2. dist/js/records.js 生成保存核对框；shared.js 调用 /api/rounds 并核对回执。
-3. worker/service.mjs 处理登录、会话和路由；worker/rounds.mjs 校验权限、版本与条码。
-4. worker/excel.mjs 按实际缺码数保存补录批次，生成日志与条码表；tables.js 使用相同表格数据提供在线查看。
-5. worker/catalog.mjs 管理项目状态。dist/js/catalog-seed.js 定义初始目录和细类。
-6. scripts/build-worker.py 可生成用于 Sites 的 dist/server/index.js。本机联调直接读取源码，无需执行此构建。
+## 功能和代码位置
 
-## 对账示例
+| 功能 | 实现位置 |
+| --- | --- |
+| 登录、账号权限、会话恢复、进博新增时定位到壳体类 | `dist/js/router.js`、`worker/service.mjs`、`scripts/local-dev.mjs` |
+| 手机镜头、旋转、对焦、缩放、外接扫码枪、桌面镜头关闭、扫码分段计时 | `dist/js/scanner.js` |
+| 产品码格式校验、正常／重复／错码提示音、手动批量粘贴 | `dist/js/scanner.js`、`dist/audio/` |
+| 本轮件数、无码补录、扫码定位、复制或删除条码、跨不良项归属选择 | `dist/js/entry.js`、`dist/js/scanner.js`、`dist/js/state.js`、`dist/js/damage.js` |
+| 不良项目管理、壳体与蓝膜分类、破损位置、凹坑类型及轻中重 | `dist/js/catalog-seed.js`、`dist/js/catalog.js`、`worker/catalog.mjs` |
+| 草稿续填、保存核对、修改轮次、共享同步 | `dist/js/state.js`、`dist/js/records.js`、`dist/js/shared.js`、`worker/rounds.mjs` |
+| 跨轮及归档查重、五分钟草稿占用、并发提交保护、轮次版本记录 | `worker/rounds.mjs`、`drizzle/` |
+| TOP 统计、环形图、分类占比 | `dist/js/dashboard.js` |
+| 数据表、整列和按分类复制、日志及条码 Excel 下载 | `dist/js/tables.js`、`worker/excel.mjs` |
+| 结束当日不良、归档核对、原条码保留 | `dist/js/end-day.js`、`worker/archive.mjs` |
 
-登录后在普通项目的手动录入页添加一个测试码，再点一次“无码补录 1 件”。打开保存核对框，在备注填写原因并确认。日志应有 2 件和本轮备注，条码表应有一个真实码和一条“未知 HH:mm 填写人”。在修改记录中加一件并保存，新增缺码使用本次修改人的身份和北京时间；已有缺码保留原信息。历史老记录的缺码使用原轮次信息并标记来源。
+## 顺着一条码读代码
 
-弱网联调可检查重复提交是否丢失新增内容。若服务器回执与草稿不同，保留草稿并提示再次核对；第二次确认更新同一轮次。跨轮查重留给后续独立功能。
+1. **同步**。扫码后，`scanner.js` 先校验格式和本轮归属。同一浏览器里的草稿保存在 `localStorage`。
+2. **异步**。需要跨轮查重时，`shared.js` 向后端申请条码占用。收到回执后，界面判断是否计数并播放对应提示音。
+3. **提交**。`records.js` 先展示轮次核对。后端在 SQLite 写入时再次检查条码、原轮次版本和草稿占用。重复提交返回原回执，避免新增多条轮次。
+4. **统计与归档**。表格和 Excel 从同一处生成。归档在一个事务中保存日志和原码，并从正在填写的批次移出这些轮次。
+
+`dist/` 内的 HTML、CSS、JS 是可直接编辑的前端源码。`worker/` 是后端业务源码，`scripts/local-dev.mjs` 提供 Node HTTP 和本地存储适配，`drizzle/` 保存建表及迁移 SQL。修改不良项时，先看 `catalog-seed.js` 的项目编号和细类约定。
+
+本地 SQLite 文件保存轮次，`store.json` 保存目录配置等键值数据。需要保留本机测试记录时，先停止服务，再复制整个 `local-data/` 目录。Git 项目初次启动会建立空库。

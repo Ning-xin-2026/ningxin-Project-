@@ -1,0 +1,8 @@
+{
+  "name": "quality-workbench",
+  "version": "1.0.0",
+  "private": true,
+  "description": "品质管理 Safe Launch 不良品统计工作台",
+  "engines": { "node": ">=24" },
+  "scripts": { "start": "node scripts/local-dev.mjs" }
+}

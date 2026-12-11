@@ -1,23 +1,52 @@
 "use strict";
 
 // 根据地址片段解析页面；权限检查在展示和写入两个环节执行。
+let allowEntryExit=false;
+const entryPath=path=>/^(?:editor|scan\/\d+(?:\/\d+)?|damage(?:\/\d+)?)$/.test(path||"");
+function confirmEntryExit(){
+  return confirm("是否退出填入不良？已录入的草稿会保留在本机。");
+}
 function route() {
+  const previousPath=pageTrail.at(-1), nextPath=location.hash.slice(1);
+  const leaving=canWrite() && entryPath(previousPath) && !entryPath(nextPath);
+  if(leaving && !allowEntryExit && !confirmEntryExit()){
+    history.replaceState(null,"","#"+previousPath);
+    return;
+  }
+  if(leaving || (canWrite() && previousPath?.startsWith("edit/") && !nextPath.startsWith("edit/")))keepDraftLease("release");
+  allowEntryExit=false;
   if (el("deleteDialog").open) el("deleteDialog").close("cancel");
   if (el("saveDialog").open) el("saveDialog").close("cancel");
   if(el("damagePrompt").open)el("damagePrompt").close("cancel");
   if (classifyDialog.open) classifyDialog.close();
-  const hash = location.hash.slice(1);
+  const address = location.hash.slice(1);
+  const editRoute = canWrite() && address.match(/^edit\/([^/]+)(?:\/(.*))?$/);
+  const editKey = editRoute ? rowPrefix + editRoute[1] : null;
+  if (editKey && editing?.key !== editKey) {
+    const raw = roundRaw(editKey);
+    editing = raw ? {key:editKey, raw, record:JSON.parse(raw)} : null;
+    if (editing) editing.draft = {
+      ...structuredClone(editing.record),
+      counts:names.map((_, i) => editing.record.counts[i] || 0),
+    };
+  } else if (!editKey) {
+    editing = null;
+  }
+  draft = editing?.draft || entryDraft;
+  const hash = editRoute ? editRoute[2] || "editor" : address;
   let page = ["board", "editor", "records"].includes(hash) ? hash : "home";
   if(el("endDialog").open)el("endDialog").close("cancel");
   el("endDay").hidden=username!=="宁欣";
   el("endNotice").hidden=page!=="home" || username!=="宁欣";
   el("manageCatalog").hidden=username!=="宁欣";
   if(hash==="catalog" && username==="宁欣")page="catalog";
-  if (hash === "tables" && username === "宁欣") page = "tables";
-  el("viewTables").hidden = username !== "宁欣";
+  const summaryOnly = username === "建军";
+  const tablesOnly = username === "丁工";
+  if (hash === "tables" && (username === "宁欣" || tablesOnly)) page = "tables";
+  el("viewTables").hidden = username !== "宁欣" && !tablesOnly;
   stopCamera();
-  editing = null;
-  draft = entryDraft;
+  scanLookup = Boolean(editing && hash === "lookup");
+  locatedCode = "";
   scanId = /^scan\/\d+$/.test(hash) ? Number(hash.slice(5)) : 0;
   const subtype=hash.match(/^scan\/(\d+)\/([1-9]\d*)$/);
   damageType=0;
@@ -33,40 +62,36 @@ function route() {
       showSubtypeChoices(classificationParent);
     }
   }
-  if (canWrite() && scanId >= 1 && isEnabled(scanId)) page = "scanner";
+  if (scanLookup || ((!editRoute || editing) && canWrite() && scanId >= 1 && scanItemAvailable(scanId))) page = "scanner";
   else scanId = 0;
   selectPosition("");
   el("positionTools").hidden=page!=="scanner"||scanId!==14;
+  const severity=page==="scanner"&&!scanLookup?severityGroup(scanId,damageType):null;
+  resetSeverity(severity);
   if (page === "scanner") {
-    el("scanName").textContent = damageType?damageTitle(damageType):scanId + ". " + itemName(scanId, draft);
-    updateScanTotal();
+    document.querySelector(".scanFooter a").href = editing ? "#edit/" + editRoute[1] : "#editor";
+    el("scanName").textContent = scanLookup ? "扫码定位本轮不良件" : severity?scanId+". "+itemName(scanId,draft)+"（"+severity.name+"）":damageType?damageTitle(damageType):scanId + ". " + itemName(scanId, draft);
+    if (!scanLookup) updateScanTotal();
+    el("scanCount").closest(".scanTotals").hidden = scanLookup;
     el("scanInput").value = "";
     el("lastReceipt").hidden=true;
     el("scanMessage").textContent =
-      "同一轮每颗电池只计一次。跨项重扫时，请选择最终归属。";
+      editing ? "重扫本轮已有条码，会显示原不良项和删除按钮。"
+        : "同一轮每颗电池只计一次。跨项重扫时，请选择最终归属。";
   }
 
-  // 打开历史轮次时复制数量数组。
-  if (canWrite() && hash.startsWith("edit/")) {
-    page = "records";
-    const key = rowPrefix + hash.slice(5);
-    const raw = roundRaw(key);
-    if (raw) {
-      const record = JSON.parse(raw);
-      editing = { key, raw, record };
-      draft = { ...record, counts: names.map((_, i) => record.counts[i] || 0) };
-      page = "editor";
-    }
-  }
+  if (editRoute && !editing) page = "records";
   if (!username) page = "login";
-  else if (!canWrite() && (page === "editor" || hash.startsWith("edit/")))
+  else if (!canWrite() && (page === "editor" || address.startsWith("edit/")))
     page = "home";
-  rotateLandscape(editing && page === "editor" ? hash : page);
+  if (summaryOnly) page = "board";
+  if (tablesOnly) page = "tables";
+  rotateLandscape(editing && page === "editor" ? address : page);
   if (page === "login") pageTrail.length = 0;
-  else trackPage(editing || scanId || page==="damage" ? hash : page);
+  else trackPage(editing || scanId || page==="damage" ? address : page);
   el("backButton").disabled = page === "home" && pageTrail.length <= 1;
   el("workspaceHeader").hidden = !username;
-  el("logout").textContent = (canWrite() ? username : "访客") + " · 退出";
+  el("logout").textContent = username + " · 退出";
 
   // 依据身份调整主页入口。
   const writable = canWrite();
@@ -86,6 +111,7 @@ function route() {
   if (page === "scanner") {
     setScanMode(false);
   }
+  if(page==="editor" && !entryPath(previousPath))keepDraftLease("claim");
   if(page==="catalog")renderCatalog();
   if (page === "tables") openTables();
   else clearTables();
@@ -93,8 +119,11 @@ function route() {
   if (page === "board") renderBoard();
   if (page === "records" || page === "board" || page === "home") refreshShared();
   if (page === "editor") {
+    const lookup = el("editLookup");
+    lookup.hidden = !editing;
+    if (editing) lookup.href = "#edit/" + editRoute[1] + "/lookup";
     el("entryHint").textContent = editing
-      ? "可修正已保存的数量。"
+      ? "点「扫码找问题件」定位本轮条码，或点不良项的「填入」。"
       : "选择不良项，点击「填入」开始扫码。";
     el("editorTitle").textContent = editing ? "修改本轮记录" : "填入不良";
     el("submit").textContent = editing ? "保存修改" : "保存本轮记录";
@@ -104,13 +133,24 @@ function route() {
     build();
     updateClock();
   }
-  if(username)syncCatalog();
+  if(username && !tablesOnly)syncCatalog();
   window.scrollTo(0, 0);
+  // 进博新增时滚到壳体类，预留固定页头的高度。
+  if (page === "editor" && address === "editor" && username === "进博") {
+    const heading = Array.from(el("fields").querySelectorAll("section > h3"))
+      .find(node => node.textContent.trim().startsWith("壳体类"));
+    if (heading) {
+      const headerHeight = el("workspaceHeader").getBoundingClientRect().height;
+      window.scrollTo(0, window.scrollY + heading.getBoundingClientRect().top - headerHeight - 12);
+    }
+  }
+
 }
 
-// 识别四个填写人，其余名称作为只读访客。
+// 登录通过服务端验证后才加载该账号的草稿，并按身份展示入口。
 function signIn(name) {
-  username = accounts.includes(name) ? name : "访客";
+  username = accounts.includes(name) || ["建军","丁工"].includes(name) ? name : "访客";
+  sharedRows.clear();
   sessionStorage.setItem(sessionKey, username);
   entryDraft = readDraft();
   route();
@@ -147,6 +187,7 @@ el("loginForm").onsubmit=async event=>{
     el("password").value="";el("loginNotice").textContent="";signIn(session.name);
   }catch{if(attempt===loginAttempt)el("loginNotice").textContent="无法连接登录服务，请稍后再试。";}
 };
+el("guestLogin").hidden=true;
 el("guestLogin").onclick=()=>{loginAttempt++;sessionStorage.removeItem(tokenKey);el("loginForm").reset();el("loginNotice").textContent="";signIn("访客");};
 async function restoreLogin(){
   const attempt=loginAttempt;
@@ -160,10 +201,14 @@ async function restoreLogin(){
 }
 
 // 退出时清除会话与页面状态，下一位用户单独恢复草稿。
-el("logout").onclick = () => {
+el("logout").onclick = async () => {
+  if(canWrite() && entryPath(pageTrail.at(-1)) && !confirmEntryExit())return;
+  keepDraftLease("release");
+  try { const reply = await fetch("/api/trial/logout", {method:"POST"}); if (!reply.ok) throw Error(); } catch { alert("退出失败，请重试。"); return; }
   loginAttempt++; sessionStorage.removeItem(tokenKey);
   sessionStorage.removeItem(sessionKey);
   username = "";
+  editing = null;
   entryDraft = fresh();
   el("loginForm").reset();
   el("recordNotice").textContent = "";

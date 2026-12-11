@@ -2,7 +2,8 @@
 
 // 只读取轮次键，并保留原始字符串供修改时检查数据是否已变化。
 function readRows() {
-  return [...new Set([...Object.keys(localStorage), ...sharedRows.keys()])]
+  const keys = username==="建军" ? [...sharedRows.keys()] : [...Object.keys(localStorage), ...sharedRows.keys()];
+  return [...new Set(keys)]
     .filter((k) => k.startsWith(rowPrefix))
     .map((key) => {
       const raw = roundRaw(key);
@@ -165,6 +166,11 @@ function filmStats(rows){
   let total=0;
   for(const {record} of rows){
     total+=record.counts[13]||0;
+    if(record.filmTotals){
+      forms.forEach((item,i)=>{item.count+=record.filmTotals.forms[i]||0;});
+      positions.forEach((item,i)=>{item.count+=record.filmTotals.positions[i]||0;});
+      continue;
+    }
     for(const code of record.codes?.[14]||[]){
       const key="code:"+code;
       const form=forms[(record.damageTypes?.[key]||0)-1];
@@ -180,11 +186,35 @@ function filmStats(rows){
 }
 
 // 汇总盘同时支持实际记录和仅供预览的示例数量。
+function gradedShellStats(rows,id){
+  const counts=Array(subtypeNames[id].length).fill(0);
+  let pieces=0;
+  for(const {record} of rows){
+    for(const itemId of id===35?[35,36]:[28]){
+      pieces+=record.counts[itemId-1]||0;
+      const summary=record.shellTotals?.[itemId];
+      if(summary){counts.forEach((_,i)=>{counts[i]+=summary[i]||0;});continue;}
+      for(const code of record.codes?.[itemId]||[]){
+        const type=record.damageTypes?.["code:"+code];
+        if(type>0&&type<=counts.length)counts[type-1]++;
+      }
+    }
+  }
+  const slices=id===28?[
+    ...["轻","中","重"].map((name,i)=>({name,count:counts[i+3]})),{name:"点状未分级",count:counts[1]}
+  ]:subtypeNames[35].map((name,i)=>({name,count:counts[i]}));
+  if(id===35)slices.push({name:"未分类",count:Math.max(0,pieces-sum(counts))});
+  return slices.filter(x=>x.count);
+}
 function renderBoard(demo = false) {
   const box = el("breakdown");
   box.replaceChildren();
   try {
     const rows = readRows();
+    if(username==="建军" && !rows.length){
+      el("boardTotal").textContent="正在读取共享汇总…";
+      return;
+    }
     const sampleCounts = [
       8, 3, 7, 1, 2, 0, 2, 4, 8, 31, 9, 12, 17, 24, 4, 2, 6, 9, 2, 13, 5, 3, 6,
       1, 4, 7, 3, 1, 8,
@@ -201,7 +231,7 @@ function renderBoard(demo = false) {
     }
     const {items,total,top}=boardStats(reportRows);
     el("boardTotal").textContent =
-      "已保存 " + rows.length + " 轮 · 不良品共 " + total + " 件";
+      (username==="建军" ? "" : "已保存 " + rows.length + " 轮 · ") + "不良品共 " + total + " 件";
     if (demo) el("boardTotal").textContent = "示例数据 · 仅用于预览图表";
     const toggle = boardNode(
       "button",
@@ -209,7 +239,7 @@ function renderBoard(demo = false) {
       "demoToggle",
     );
     toggle.onclick = () => renderBoard(!demo);
-    el("boardTotal").append(toggle);
+    if(username!=="建军")el("boardTotal").append(toggle);
 
     // 依次生成五个排名位，样本不足时保留空位。
     const palette = [
@@ -342,7 +372,26 @@ function renderBoard(demo = false) {
       ringPanel("绝缘膜破损 · 形态占比","按全部绝缘膜破损件数计算。","破损总数（pcs）",film.forms,film.total,"ringFilmShape",palette,true),
       ringPanel("绝缘膜破损 · 位置占比","已记录位置 "+film.marked+" 件，未记录 "+(film.total-film.marked)+" 件。","已记位置（pcs）",film.positions,film.marked,"ringFilmPosition",palette,true)
     );
-    box.append(ranks, charts, filmCharts, detail);
+    const shellCharts=boardNode("div",null,"charts filmCharts");
+    for(const id of [28,35]){
+      const slices=gradedShellStats(reportRows,id);
+      if(id===35){
+        const title="负极焊接区凹坑", total=sum(slices.map(s=>s.count));
+        const by=(name,predicate)=>({name,count:sum(slices.filter(s=>predicate(s.name)).map(s=>s.count))});
+        const types=[by("点状凹坑",n=>n.startsWith("点状凹坑")),by("普通凹坑",n=>n.startsWith("普通凹坑")),by("未分类",n=>n==="未分类")];
+        shellCharts.append(ringPanel(title+" · 类型","按全部负极焊接区凹坑件数计算。","件数（pcs）",types.filter(s=>s.count),total,"ringPitForm",palette,true));
+        for(const [shape,key] of [["点状凹坑","Point"],["普通凹坑","Normal"]]){
+          const grades=["轻","中","重","未分类"].map(name=>by(name,n=>n===shape+" · "+(name==="未分类"?"程度未分类":name)));
+          const pieces=sum(grades.map(s=>s.count));
+          shellCharts.append(ringPanel(shape+" · 轻中重","按本类凹坑件数计算。","件数（pcs）",grades,pieces,"ringPit"+key,palette,true));
+        }
+        continue;
+      }
+      const title=id===28?"扣边变形 · 点状轻中重":"负极凹坑 · 分类及轻中重";
+      const description=id===28?"按点状扣边变形件数计算。":"按全部负极凹坑件数计算。";
+      shellCharts.append(ringPanel(title,description,"件数（pcs）",slices,sum(slices.map(x=>x.count)),"ringShell"+id,palette,true));
+    }
+    box.append(ranks, charts, filmCharts, shellCharts, detail);
   } catch {
     el("boardTotal").textContent = "无法读取本机记录。";
   }

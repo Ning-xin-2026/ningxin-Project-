@@ -136,7 +136,6 @@ body {
     linear-gradient(white 0 0) content-box,
     linear-gradient(white 0 0);
   mask-composite: exclude;
-  backdrop-filter: url(#glassEdge);
 }
 .loginShell {
   background-color: #ffffff12;

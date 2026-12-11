@@ -55,6 +55,7 @@ function readDraft() {
     ) {
       value.labels = saved.labels || {};
       value.cloudId = saved.cloudId;
+      if(typeof saved.barcodeLease==="string" && /^[0-9a-f-]{36}$/.test(saved.barcodeLease))value.barcodeLease=saved.barcodeLease;
       value.retryRevision=saved.retryRevision;
       value.note=saved.note||"";
       value.codeTimes = saved.codeTimes || {};

@@ -43,6 +43,83 @@ function validRound(r,catalog,previous){
   return Object.entries(r.labels||{}).every(([key,v])=>["30","31","32","33"].includes(key)&&typeof v==="string"&&v.length<=40)
     &&Object.values(r.codeTimes||{}).concat(Object.values(r.scanStarted||{})).every(t=>Number.isSafeInteger(t)&&t>0&&t<8640000000000000-28800000);
 }
+// 只查仍有效的活动记录及已归档记录。旧版本用于审计，不占用已纠正的条码。
+const barcodeMatchesSql = `
+  SELECT wanted.value AS code, r.id, c.item_id AS itemId,
+         json_extract(r.payload,'$.time') AS time, 0 AS archived
+    FROM json_each(?) wanted
+    JOIN live_code_lookup c ON c.code=wanted.value
+    JOIN live_rounds r ON r.id=c.round_id AND r.id<>?
+  UNION ALL
+  SELECT wanted.value, c.round_id, c.item_id,
+         json_extract(l.payload,'$.time'), 1
+    FROM json_each(?) wanted
+    JOIN closed_codes c ON c.code=wanted.value AND c.round_id<>?
+    JOIN closed_logs l ON l.id=c.round_id`;
+
+function barcodeQueryArgs(codes,id){
+  const values=JSON.stringify(codes);
+  return [values,id,values,id];
+}
+async function findBarcodeMatches(db,codes,id){
+  if(!codes.length)return [];
+  const rows=await db.prepare(barcodeMatchesSql).bind(...barcodeQueryArgs(codes,id)).all();
+  return rows.results;
+}
+const barcodeLeaseMs=5*60*1000;
+const validBarcodeLease=value=>typeof value==="string" && /^[0-9a-f-]{36}$/.test(value);
+async function ensureBarcodeLeases(db){
+  await db.prepare("CREATE TABLE IF NOT EXISTS barcode_leases (code TEXT PRIMARY KEY, owner TEXT NOT NULL, draft_id TEXT NOT NULL, expires INTEGER NOT NULL)").run();
+}
+const barcodeLeaseMatchesSql=`
+  SELECT lease.code, lease.owner AS pendingOwner
+    FROM json_each(?) wanted JOIN barcode_leases lease ON lease.code=wanted.value
+   WHERE lease.expires>? AND NOT(lease.owner=? AND lease.draft_id=?)`;
+async function checkBarcodes(request,env){
+  if(request.method!=="POST")return json({},405);
+  const session=await auth(new Request(request.url,{headers:request.headers}),env,"/api/session");
+  if(!session.ok)return session;
+  const {name}=await session.json();
+  if(!["宁欣","大茹","进博","一亮"].includes(name))return json({},403);
+  let data;
+  try{data=await request.json();}catch{return json({},400);}
+  const {codes,id="",lease="",action="claim"}=data||{};
+  if(!Array.isArray(codes)||codes.length>500||
+     !codes.every(code=>typeof code==="string"&&code.trim()&&code.length<=2048)||
+     typeof id!=="string"||(id&&!validBarcodeLease(id)) ||
+     (lease&&!validBarcodeLease(lease)) || !["claim","renew","release"].includes(action) || (!lease&&action!=="claim"))return json({},400);
+  await ensureRoundStore(env);
+  const db=env.DB;
+  if(!lease)return json(await findBarcodeMatches(db,[...new Set(codes)],id));
+  await ensureBarcodeLeases(db);
+  const now=Date.now(), values=JSON.stringify([...new Set(codes)]);
+  if(action==="release"){
+    await db.prepare("DELETE FROM barcode_leases WHERE owner=? AND draft_id=? AND code IN (SELECT value FROM json_each(?))")
+      .bind(name,lease,values).run();
+    return json([]);
+  }
+  if(action==="renew"){
+    await db.prepare("UPDATE barcode_leases SET expires=? WHERE expires>? AND owner=? AND draft_id=? AND code IN (SELECT value FROM json_each(?))")
+      .bind(now+barcodeLeaseMs,now,name,lease,values).run();
+    return json([]);
+  }
+  // 条码唯一键与保存查重条件在同一条 SQL 中生效，跨设备同时扫码也只会占用一次。
+  const claim=db.prepare(`
+    INSERT INTO barcode_leases (code,owner,draft_id,expires)
+    SELECT value,?,?,? FROM json_each(?)
+     WHERE value NOT IN (SELECT code FROM (${barcodeMatchesSql}))
+    ON CONFLICT(code) DO UPDATE SET owner=excluded.owner,draft_id=excluded.draft_id,expires=excluded.expires
+    WHERE barcode_leases.expires<=? OR (barcode_leases.owner=excluded.owner AND barcode_leases.draft_id=excluded.draft_id)
+  `).bind(name,lease,now+barcodeLeaseMs,values,...barcodeQueryArgs(codes,id),now);
+  await db.batch([
+    db.prepare("DELETE FROM barcode_leases WHERE expires<=?").bind(now),
+    claim
+  ]);
+  const saved=await db.prepare(barcodeMatchesSql).bind(...barcodeQueryArgs(codes,id)).all();
+  const busy=await db.prepare(barcodeLeaseMatchesSql).bind(values,now,name,lease).all();
+  return json([...saved.results,...busy.results]);
+}
+
 async function rounds(request,env,path){
   if(!request.headers.get("oai-authenticated-user-id"))return json({},403);
   const bucket=env.BUCKET;
@@ -71,9 +148,10 @@ async function rounds(request,env,path){
   if(!op||op.length>80)return json({},400);
   if(previous?.operation===op&&previous.actor===user.name)return json(previous);
   if((previous?.revision||"")!==version||previous?.deleted)return json({message:"记录已变动，请刷新后再操作"},409);
-  let next;
+  let next, lease="";
   if(request.method==="PUT"){
     let r;try{r=await request.json();}catch{return json({},400);}
+    lease=validBarcodeLease(r?.barcodeLease)?r.barcodeLease:"";
     const catalog=(await readCatalog(bucket)).items;
     if(!validRound(r,catalog,previous))return json({message:"请核对数量、条码和项目启用状态"},400);
     const now=Date.now();
@@ -81,18 +159,43 @@ async function rounds(request,env,path){
   }else if(request.method==="DELETE"&&previous){next={id,deleted:true};}
   else return json({},405);
   next.revision=crypto.randomUUID();next.operation=op;next.actor=user.name;
-  const statement=previous?env.DB.prepare("UPDATE live_rounds SET revision=?,payload=? WHERE id=? AND revision=?").bind(next.revision,JSON.stringify(next),id,version):
-    env.DB.prepare("INSERT OR IGNORE INTO live_rounds SELECT ?,?,? WHERE NOT EXISTS(SELECT 1 FROM closed_logs WHERE id=?)").bind(id,next.revision,JSON.stringify(next),id);
-  const written=(await statement.run()).meta.changes;
-  return written?json(next):json({message:"记录已变动，请刷新后再操作"},409);
+  // 旧数据已存在的重复码不会阻止修订，只检查此次新增的条码。
+  const oldCodes=new Set(Object.values(previous?.codes||{}).flat());
+  const addedCodes=Object.values(next.codes||{}).flat().filter(code=>!oldCodes.has(code));
+  await ensureBarcodeLeases(env.DB);
+  const guard=addedCodes.length ? " AND NOT EXISTS ("+barcodeMatchesSql+") AND NOT EXISTS ("+barcodeLeaseMatchesSql+")" : "";
+  const leaseArgs=[JSON.stringify(addedCodes),Date.now(),user.name,lease];
+  const guardArgs=addedCodes.length ? [...barcodeQueryArgs(addedCodes,id),...leaseArgs] : [];
+  const statement=previous
+    ? env.DB.prepare("UPDATE live_rounds SET revision=?,payload=? WHERE id=? AND revision=?"+guard)
+        .bind(next.revision,JSON.stringify(next),id,version,...guardArgs)
+    : env.DB.prepare("INSERT OR IGNORE INTO live_rounds SELECT ?,?,? WHERE NOT EXISTS(SELECT 1 FROM closed_logs WHERE id=?)"+guard)
+        .bind(id,next.revision,JSON.stringify(next),id,...guardArgs);
+  // 原始版本、活动轮次和新版本在同一事务内写入。删除也保留删除前的原码。
+  const retain = revision => env.DB.prepare(
+    "INSERT OR IGNORE INTO round_revisions SELECT id, revision, payload FROM live_rounds WHERE id=? AND revision=?"
+  ).bind(id, revision);
+  const clean=env.DB.prepare(`
+    DELETE FROM barcode_leases WHERE owner=? AND draft_id=?
+      AND code IN (SELECT value FROM json_each(?))
+      AND EXISTS (SELECT 1 FROM live_rounds WHERE id=? AND revision=?)
+  `).bind(user.name,lease,JSON.stringify(Object.values(next.codes||{}).flat()),id,next.revision);
+  const [, writeResult] = await env.DB.batch([retain(version), statement, retain(next.revision), clean]);
+  const written = writeResult.meta.changes;
+  if(written)return json(next);
+  const duplicates=await findBarcodeMatches(env.DB,addedCodes,id);
+  if(duplicates.length)return json({message:"条码已在其他轮次录入，未保存",duplicates},409);
+  const busy=await env.DB.prepare(barcodeLeaseMatchesSql).bind(...leaseArgs).all();
+  if(busy.results.length)return json({message:"条码正在其他草稿中录入，未保存",duplicates:busy.results},409);
+  return json({message:"记录已变动，请刷新后再操作"},409);
 }
 
-// 在线表格入口独立校验宁欣的工作台会话。
+// 数据表仅供宁欣和丁工查看，服务端独立校验角色。
 async function tableView(request,env){
   if(request.method!=="GET")return json({},405);
   const session=await auth(request,env,"/api/session");
   if(!session.ok)return session;
-  if((await session.json()).name!=="宁欣")return json({},403);
+  if(!["宁欣","丁工"].includes((await session.json()).name))return json({},403);
   if(!env.BUCKET)return json({},503);
   const kind=new URL(request.url).searchParams.get("kind");
   if(!["log","codes"].includes(kind))return json({},400);

@@ -3,7 +3,14 @@
 // 先更新时钟，再注册路由与跨标签页刷新事件。
 updateClock();
 setInterval(updateClock, 1000);
-document.addEventListener("visibilitychange", updateClock);
+function renewVisibleDraft(action){
+  if(document.visibilityState==="visible" && (entryPath(location.hash.slice(1)) || editing))keepDraftLease(action);
+}
+setInterval(()=>renewVisibleDraft("renew"),60000);
+document.addEventListener("visibilitychange",()=>{
+  updateClock();
+  renewVisibleDraft("claim");
+});
 window.addEventListener("hashchange", route);
 window.addEventListener("storage", (event) => {
   if (event.key === null || event.key.startsWith(rowPrefix)) {
