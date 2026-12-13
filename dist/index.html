@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>品质管理 · Safe launch不良品数据汇总</title>
     <link rel="stylesheet" href="style.css" />
-    <link rel="stylesheet" href="glass.css?v=audit-camera-2" />
+    <link rel="stylesheet" href="glass.css?v=full-audit-1" />
   </head>
   <body>
     <div class="coastScene" aria-hidden="true">
@@ -123,12 +123,17 @@
             <button type="submit">加入复扫清单</button>
           </form>
         </div>
-        <p>两类复扫清单相互独立，仅在当前页面会话保留，不改变不良件数。</p>
+        <div class="viewTools">
+          <button id="nextAuditRound" type="button">下一轮</button>
+          <button id="finishAudit" type="button">全扫完成</button>
+        </div>
+        <p id="auditRounds"></p>
+        <p>每件实物扫一次，跨轮重复不加件。蓝膜和壳体分别累计，刷新页面会清空复扫记录，不改原始数据。</p>
         <div class="viewTools"><button id="clearShellScans" type="button">清空本次复扫</button></div>
         <label>系统记录范围
           <select id="shellAuditScope"><option value="current">本期</option><option value="all">本期和已归档</option></select>
         </label>
-        <p id="shellAuditStatus" role="status"></p>
+        <div id="shellAuditStatus" role="status"></div>
         <div id="shellAuditResults"></div>
       </section>
       <!-- 汇总盘容器，由统计脚本填充 -->
@@ -273,7 +278,7 @@
     <script src="js/damage.js?v=pole-grade-1"></script>
     <script src="js/scanner.js?v=audit-camera-2"></script>
     <script src="js/tables.js?v=1.1.0"></script>
-    <script src="js/shell-audit.js?v=audit-camera-2"></script>
+    <script src="js/shell-audit.js?v=full-audit-1"></script>
     <script src="js/catalog.js?v=rings-1"></script>
     <script src="js/router.js?v=audit-camera-2"></script>
     <script src="js/records.js?v=stable-draft-id"></script>

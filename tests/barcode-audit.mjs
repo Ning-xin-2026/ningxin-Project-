@@ -38,7 +38,7 @@ test("复扫清单、待粘贴内容和清空操作按类别隔离，默认只�
   const read=file=>readFileSync(new URL("../dist/js/"+file+".js",import.meta.url),"utf8");
   const scanner=read("scanner");
   const controls={};
-  const el=id=>controls[id]??={value:"",focus(){},append(){},replaceChildren(){},setAttribute(){}};
+  const el=id=>controls[id]??={value:"",focus(){},append(){},replaceChildren(...nodes){this.lines=nodes.map(n=>n.textContent)},setAttribute(){}};
   el("shellAuditScope").value="current";
   const a="0ZZ"+"1".repeat(21), b="0ZZ"+"2".repeat(21);
   const film={film:true,archived:0}, shell={shell:true,archived:0};
@@ -46,25 +46,41 @@ test("复扫清单、待粘贴内容和清空操作按类别隔离，默认只�
     duplicates:[{code:a,locations:[film,{...film,archived:1}]}],missing:[{...film,gap:2},{...shell,gap:1}]};
   const src=scanner.match(/function isProductCode[^\n]+/)[0]+"\n"+
     scanner.slice(scanner.indexOf("function splitManualCodes"),scanner.indexOf("// 整轮已录入"))+
-    read("shell-audit")+"\nshellAuditData=data;return addShellScans";
-  const scan=Function("el","data","window","cameraOnMobile","boardNode","clockFormat","acknowledgeScan",src)(
-    el,data,{addEventListener(){}},false,()=>({append(){}}),{format:()=>""},()=>{});
-  const status=()=>el("shellAuditStatus").textContent;
-  scan(a+"\n"+a+"\n"+b);
-  assert.match(status(),/蓝膜系统 1 码，已复扫 2.*未登记 1.*系统重复 0.*现场重复 1.*缺码 2/);
+    read("shell-audit")+"\nshellAuditData=data;return addShellScans; function stopCamera(){}";
+  const scan=Function("cameraWindow","el","data","window","cameraOnMobile","boardNode","clockFormat","acknowledgeScan",src)(
+    {},el,data,{addEventListener(){},confirm:()=>true},false,(_,text)=>({textContent:text,append(...nodes){this.textContent=nodes.map(n=>n.textContent).join(" ")}}),{format:()=>""},()=>{});
+  const lines=()=>el("shellAuditStatus").lines;
+  scan(b);
+  assert.deepEqual(lines().slice(0,6),["系统条码数量 1 码","实物数量 1 件","已核对数量 0 件","漏扫条码 1 码","多余条码 1 码待复扫","剩余差异 2 码（暂计）"]);
+  el("finishAudit").onclick();
+  assert.equal(lines()[4],"多余条码 1 码");
+  assert.equal(lines()[5],"剩余差异 2 码");
+  scan(a);
+  assert.equal(lines()[2],"已核对数量 0 件");
+  el("finishAudit").onclick();
+  el("nextAuditRound").onclick();
+  assert.equal(el("auditCount").textContent,"0");
+  scan(b+"\n"+a);
+  assert.equal(el("auditCount").textContent,"1");
+  assert.match(el("auditRounds").textContent,/第1轮  1 件.*第2轮  1 件/);
+  assert.equal(lines()[1],"实物数量 2 件");
+  assert.equal(lines()[2],"已核对数量 1 件");
+  assert.match(lines()[6],/蓝膜.*系统重复 0.*现场重复 1.*缺码 2/);
   el("shellScanInput").value=a;
   el("auditShell").onclick();
   assert.equal(el("shellScanInput").value,"");
-  assert.match(status(),/壳体系统 1 码，已复扫 0.*缺码 1/);
+  assert.match(lines()[6],/壳体.*缺码 1/);
   scan(b);
-  assert.match(status(),/本次未扫到 0/);
+  el("finishAudit").onclick();
+  assert.equal(lines()[5],"剩余差异 0 码");
   el("clearShellScans").onclick();
-  assert.match(status(),/已复扫 0/);
+  assert.equal(lines()[1],"实物数量 0 件");
   el("auditFilm").onclick();
   assert.equal(el("shellScanInput").value,a);
   el("shellAuditScope").value="all";
   el("shellAuditScope").onchange();
-  assert.match(status(),/已复扫 2.*系统重复 1/);
+  assert.equal(lines()[1],"实物数量 2 件");
+  assert.match(lines()[6],/系统重复 1/);
 });
 
 test("核查与录入共用相机，复扫不写草稿，手动录入释放镜头，电脑端常闭",async()=>{

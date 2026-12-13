@@ -469,5 +469,12 @@ body {
 #ringList [aria-checked=false]{background:#ececf1;color:#554e57}
 .lensTools{flex-wrap:wrap}
 #shell-audit{overflow-wrap:anywhere}
+#shellAuditStatus{margin:1rem 0}
+.auditMetric{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:#ffffffc9;color:#122638;font-variant-numeric:tabular-nums}
+.auditMetric:first-child{border-radius:14px 14px 0 0}
+.auditMetric+.auditMetric{border-top:1px solid #23384c20}
+.auditMetric:nth-child(6){border-radius:0 0 14px 14px;background:#23384c;color:white}
+.auditMetric strong{text-align:right}
+#auditRounds{white-space:pre-line}
 #shellScanForm{flex-wrap:wrap}
 #shellScanForm label{flex-basis:100%}

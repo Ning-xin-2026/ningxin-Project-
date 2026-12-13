@@ -2,17 +2,42 @@
 
 let shellAuditRequest, shellAuditData;
 const auditGroups = {
-  film: {label:"蓝膜", button:el("auditFilm"), scans:new Map(), input:""},
-  shell: {label:"壳体", button:el("auditShell"), scans:new Map(), input:""},
+  film: {label:"蓝膜", button:el("auditFilm"), scans:new Map(), rounds:[], finished:false, input:""},
+  shell: {label:"壳体", button:el("auditShell"), scans:new Map(), rounds:[], finished:false, input:""},
 };
 let auditGroup = "film";
 let shellScans = auditGroups.film.scans;
 const shellInput = el("shellScanInput");
 let auditManual = false;
+// 每轮只计首次出现的实物码，切轮保留总清单，供跨轮比对。
 function updateAuditCount() {
-  el("auditCountLabel").textContent = auditGroups[auditGroup].label + "已复扫";
-  el("auditCount").textContent = String(shellScans.size);
+  const {label, rounds, finished} = auditGroups[auditGroup];
+  const count = shellScans.size - rounds.reduce((a,b)=>a+b,0);
+  el("auditCountLabel").textContent = label + " · 第" + (rounds.length+1) + "轮新增";
+  el("auditCount").textContent = String(count);
+  el("auditRounds").textContent = [...rounds,count].map((n,i)=>`第${i+1}轮  ${n} 件`).join("　") +
+    "\n" + label + "累计 " + shellScans.size + " 件" + (finished ? " · 已全扫" : "");
+  el("nextAuditRound").disabled = !count || finished;
+  el("finishAudit").textContent = finished ? "继续复扫" : "全扫完成";
+  return count;
 }
+
+el("nextAuditRound").onclick = () => {
+  const count = updateAuditCount();
+  if (!count || auditGroups[auditGroup].finished) return;
+  auditGroups[auditGroup].rounds.push(count);
+  updateAuditCount();
+  el("scanMessage").textContent = "已切换到下一轮。";
+  if (!cameraOnMobile && !auditManual) el("auditGun").focus({preventScroll:true});
+};
+el("finishAudit").onclick = () => {
+  const group = auditGroups[auditGroup];
+  group.finished = !group.finished;
+  if (group.finished) stopCamera();
+  else setAuditMode(auditManual);
+  updateAuditCount();
+  if (shellAuditData) renderShellAudit();
+};
 
 function setAuditMode(manual) {
   auditManual = manual;
@@ -21,6 +46,7 @@ function setAuditMode(manual) {
   el("auditGunForm").hidden = manual;
   el("shellScanForm").hidden = !manual;
   cameraWindow.hidden = el("auditLens").hidden = manual || !cameraOnMobile;
+  if (!manual && auditGroups[auditGroup].finished) return;
   if (manual) {
     stopCamera();
     shellInput.focus({preventScroll:true});
@@ -57,6 +83,8 @@ function selectAuditGroup(key) {
 for (const [id, group] of Object.entries(auditGroups)) {
   group.button.onclick = () => {
     selectAuditGroup(id);
+    if (auditGroups[id].finished) stopCamera();
+    else if (cameraOnMobile && !auditManual) setAuditMode(false);
     if (!cameraOnMobile && !auditManual) el("auditGun").focus({preventScroll:true});
   };
 }
@@ -64,6 +92,10 @@ selectAuditGroup("film");
 
 // 复扫记录仅供比对，整轮记录不会因此增加件数。
 function addShellScans(raw) {
+  if (auditGroups[auditGroup].finished) {
+    el("scanMessage").textContent = "本次已结束，请先点继续复扫。";
+    return;
+  }
   const codes = splitManualCodes(raw);
   const feedback = el("scanMessage");
   if (!codes.length) return;
@@ -94,6 +126,8 @@ function clearShellAudit() {
   if (username !== "宁欣") {
     for (const group of Object.values(auditGroups)) {
       group.scans.clear();
+      group.rounds.length = 0;
+      group.finished = false;
       group.input = "";
     }
     shellInput.value = "";
@@ -124,11 +158,13 @@ function renderShellAudit() {
     .map(({code, locations}) => [code, locations.filter(inScope)]));
 
   const storedList = boardNode("ul"), scannedList = boardNode("ul"), missingList = boardNode("ul");
-  let expectedMissing = 0, unregistered = 0, rescanned = 0, noCodeCount = 0;
+  const {finished} = auditGroups[auditGroup];
+  const extra = [], missed = [];
+  let rescanned = 0, noCodeCount = 0;
   for (const [code, locations] of stored) {
     const absent = !shellScans.has(code);
-    if (absent) expectedMissing++;
-    const tags = [absent ? "本次未扫到" : "已对上"];
+    if (absent) extra.push(code);
+    const tags = [absent ? (finished ? "多余条码" : "待复扫") : "已对上"];
     if (duplicateCodes.has(code)) tags.push("系统重复");
     const row = boardNode("li");
     row.append(boardNode("strong", code + " · " + tags.join("、")));
@@ -140,7 +176,7 @@ function renderShellAudit() {
   }
   for (const [code, hits] of shellScans) {
     if (hits > 1) rescanned++;
-    if (!stored.has(code)) unregistered++;
+    if (!stored.has(code)) missed.push(code);
     scannedList.append(boardNode("li", code + " · " + (stored.has(code) ? "已对上" : "系统" + label + "未登记") +
       (hits > 1 ? " · 重复扫 " + hits + " 次" : "")));
   }
@@ -148,10 +184,29 @@ function renderShellAudit() {
     noCodeCount += row.gap;
     missingList.append(boardNode("li", auditLocation(row) + " · 缺 " + row.gap + " 个条码"));
   }
-  el("shellAuditStatus").textContent = label + "系统 " + stored.size + " 码，已复扫 " + shellScans.size +
-    " 码，本次未扫到 " + expectedMissing + " 码，系统" + label + "未登记 " + unregistered +
-    " 码。系统重复 " + duplicateCodes.size + " 码，现场重复 " + rescanned + " 码，计数缺码 " + noCodeCount + " 件。";
+  const metric = (name,value) => {
+    const line = boardNode("div", null, "auditMetric");
+    line.append(boardNode("span",name),boardNode("strong",value));
+    return line;
+  };
+  el("shellAuditStatus").replaceChildren(
+    metric("系统条码数量",stored.size+" 码"),
+    metric("实物数量",shellScans.size+" 件"),
+    metric("已核对数量",(shellScans.size-missed.length)+" 件"),
+    metric("漏扫条码",missed.length+" 码"),
+    metric("多余条码",finished ? extra.length+" 码" : extra.length+" 码待复扫"),
+    metric("剩余差异",(missed.length+extra.length)+" 码"+(finished ? "" : "（暂计）")),
+    boardNode("p",label+" · 系统重复 "+duplicateCodes.size+" 码 · 现场重复 "+rescanned+" 码 · 计数缺码 "+noCodeCount+" 件")
+  );
+  const listDiff = (title,codes) => {
+    if (!codes.length) return [];
+    const list = boardNode("ul");
+    for (const code of codes) list.append(boardNode("li",code));
+    return [boardNode("h2",title),list];
+  };
   el("shellAuditResults").replaceChildren(
+    ...listDiff("漏扫条码 · 实物有，系统无",missed),
+    ...(finished ? listDiff("多余条码 · 系统有，实物未扫到",extra) : []),
     boardNode("h2", "系统里的" + label + "条码"), stored.size ? storedList : boardNode("p", "所选范围暂无" + label + "条码"),
     boardNode("h2", "这次扫到的" + label + "条码"), shellScans.size ? scannedList : boardNode("p", "等待读取条码"),
     boardNode("h2", "已计数但缺条码"), noCodeCount ? missingList : boardNode("p", "未发现计数缺码"),
@@ -186,10 +241,15 @@ async function openShellAudit(resetMode = true) {
 el("reloadShellAudit").onclick = () => openShellAudit(false);
 el("shellAuditScope").onchange = () => { if (shellAuditData) renderShellAudit(); };
 el("clearShellScans").onclick = () => {
+  const group = auditGroups[auditGroup];
+  if (shellScans.size && !window.confirm("清空"+group.label+"所有轮次的复扫记录？")) return;
+  group.rounds.length = 0;
+  group.finished = false;
   shellScans.clear();
   updateAuditCount();
   shellInput.value = "";
   el("scanMessage").textContent = "本次复扫清单已清空。";
+  setAuditMode(auditManual);
   if (shellAuditData) renderShellAudit();
   if (auditManual) shellInput.focus({preventScroll:true});
 };
