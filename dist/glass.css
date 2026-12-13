@@ -403,7 +403,7 @@ body {
 .cameraGuide{position:absolute;inset:18% 26%;border:1px solid #e4f7ff99;border-radius:14px;pointer-events:none}
 #cameraState{position:absolute;bottom:10px;left:12px;border-radius:6px;padding:3px 9px;color:white;background:#102133bf;font-size:14px;text-shadow:none}
 .scanTotals{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;border-radius:12px;background:#eff8ffe0}
-#scanCount{font-size:38px;font-variant-numeric:tabular-nums}
+#scanCount,#auditCount{font-size:38px;font-variant-numeric:tabular-nums}
 #gunMode{margin:12px 0}#gunMode summary{cursor:pointer}#scanMessage{min-height:1.5em}
 .scanTabs,.lensTools,.codeRow{display:flex;align-items:center;gap:8px}.scanTabs{margin:12px 0}.scanTabs button{flex:1}.scanTabs [aria-pressed=true]{background:#1b3549;color:white}.codeRow{padding:10px 0;border-top:1px solid #8192a570;flex-wrap:wrap}.codeRow>span{flex:1;min-width:110px;overflow-wrap:anywhere;font-family:monospace}.codeRow button{min-height:38px}.codeRow .removeRound{margin:0}.scanPanel #codeList{margin-bottom:16px}.cameraWindow video{transform-origin:center}
 #lastReceipt{margin-top:8px;padding:9px 14px;border-radius:10px;background:#eaf6ffed;color:#173552;display:flex;gap:5px 12px;flex-wrap:wrap}#lastReceipt span{font-family:monospace;overflow-wrap:anywhere}
@@ -467,3 +467,7 @@ body {
 #ringList button{min-height:44px;white-space:nowrap}
 #ringList [aria-checked=true]{background:#1b3549;color:white}
 #ringList [aria-checked=false]{background:#ececf1;color:#554e57}
+.lensTools{flex-wrap:wrap}
+#shell-audit{overflow-wrap:anywhere}
+#shellScanForm{flex-wrap:wrap}
+#shellScanForm label{flex-basis:100%}

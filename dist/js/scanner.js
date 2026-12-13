@@ -549,9 +549,31 @@ function decodeProduct(pixels) {
   return jsQR(crop,side,side)?.data || "";
 }
 // 请求后置相机，用户切页后即使授权返回也要释放相机。
+// 两页共用镜头、提示音和取景裁切。路由先关闭旧会话，再把控件移到当前页。
+const scannerSlots = [
+  [cameraWindow, "auditPreview"],
+  ...["scanMessage","testFeedback","testRepeat","feedbackState"].map(id => [el(id),"auditSounds"]),
+  [el("camera").parentElement,"auditLens"],
+].map(([node,id]) => {
+  const anchor = document.createComment(id);
+  node.before(anchor);
+  return {node,anchor,id};
+});
+function mountScanner(audit) {
+  for (const {node,anchor,id} of scannerSlots) {
+    if (audit) el(id).append(node);
+    else anchor.after(node);
+  }
+  el("feedbackState").textContent = "";
+  el("scanMessage").textContent = "";
+}
+
 async function startCamera() {
   if (!cameraOnMobile) return;
-  if ((!scanId && !scanLookup) || !canWrite() || stream) return;
+  const auditing = !el("shell-audit").hidden;
+  if (stream || (auditing ? username !== "宁欣" : ((!scanId && !scanLookup) || !canWrite()))) return;
+  // 会话创建时固定条码去向，复扫永远不写入录入草稿。
+  const acceptCode = auditing ? addShellScans : recordScannedCode;
   const session = ++cameraSession;
   el("camera").disabled = true;
   el("cameraState").textContent = "正在打开后置相机…";
@@ -601,7 +623,7 @@ async function startCamera() {
         ctx.drawImage(video,(video.videoWidth-w)/2,(video.videoHeight-h)/2,w,h,0,0,canvas.width,canvas.height);
         const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
         const code = decodeProduct(pixels);
-        if (code && code !== previous) void recordScannedCode(code);
+        if (code && code !== previous) void acceptCode(code);
         if(code){ previous=code;lastSeen=now; } else if(now-lastSeen>650)previous="";
       }
       frame = requestAnimationFrame(decode);
@@ -625,7 +647,7 @@ function setScanMode(isManual){
   el("autoTools").hidden=manual;
   el("autoMode").setAttribute("aria-pressed",String(!manual));
   el("manualMode").setAttribute("aria-pressed",String(manual));
-  document.querySelector(".cameraWindow").hidden=manual || !cameraOnMobile;
+  cameraWindow.hidden=manual || !cameraOnMobile;
   for (const control of [el("camera"), el("zoom"), el("refocus"), rotateCamera]) {
     control.hidden = !cameraOnMobile;
   }

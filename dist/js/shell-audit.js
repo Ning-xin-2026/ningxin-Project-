@@ -1,6 +1,6 @@
 "use strict";
 
-let shellAuditRequest, shellAuditData, shellCamera, shellCameraRun = 0;
+let shellAuditRequest, shellAuditData;
 const auditGroups = {
   film: {label:"蓝膜", button:el("auditFilm"), scans:new Map(), input:""},
   shell: {label:"壳体", button:el("auditShell"), scans:new Map(), input:""},
@@ -8,29 +8,56 @@ const auditGroups = {
 let auditGroup = "film";
 let shellScans = auditGroups.film.scans;
 const shellInput = el("shellScanInput");
-const shellVideo = el("shellScanVideo");
-const shellCameraButton = el("shellScanCamera");
-shellCameraButton.hidden = !cameraOnMobile;
+let auditManual = false;
+function updateAuditCount() {
+  el("auditCountLabel").textContent = auditGroups[auditGroup].label + "已复扫";
+  el("auditCount").textContent = String(shellScans.size);
+}
+
+function setAuditMode(manual) {
+  auditManual = manual;
+  el("auditAuto").setAttribute("aria-pressed",String(!manual));
+  el("auditManual").setAttribute("aria-pressed",String(manual));
+  el("auditGunForm").hidden = manual;
+  el("shellScanForm").hidden = !manual;
+  cameraWindow.hidden = el("auditLens").hidden = manual || !cameraOnMobile;
+  if (manual) {
+    stopCamera();
+    shellInput.focus({preventScroll:true});
+  } else if (cameraOnMobile) {
+    if (!stream && !el("camera").disabled) void startCamera();
+  } else el("auditGun").focus({preventScroll:true});
+}
+el("auditAuto").onclick = () => setAuditMode(false);
+el("auditManual").onclick = () => setAuditMode(true);
+el("auditGunForm").onsubmit = event => {
+  event.preventDefault();
+  const gun = el("auditGun");
+  addShellScans(gun.value);
+  gun.value = "";
+  gun.focus({preventScroll:true});
+};
 
 function selectAuditGroup(key) {
   if (key !== auditGroup) {
-    stopShellCamera();
+    el("auditGun").value = "";
     auditGroups[auditGroup].input = shellInput.value;
     auditGroup = key;
     shellScans = auditGroups[key].scans;
     shellInput.value = auditGroups[key].input;
-    el("shellScanFeedback").textContent = "";
+    el("scanMessage").textContent = "";
   }
   for (const [id, group] of Object.entries(auditGroups)) {
     group.button.setAttribute("aria-pressed", String(key === id));
   }
+  updateAuditCount();
   el("clearShellScans").textContent = "清空" + auditGroups[key].label + "复扫";
   if (shellAuditData) renderShellAudit();
 }
 for (const [id, group] of Object.entries(auditGroups)) {
   group.button.onclick = () => {
     selectAuditGroup(id);
-    if (!cameraOnMobile) shellInput.focus({preventScroll:true});
+    if (!cameraOnMobile && !auditManual) el("auditGun").focus({preventScroll:true});
   };
 }
 selectAuditGroup("film");
@@ -38,7 +65,7 @@ selectAuditGroup("film");
 // 复扫记录仅供比对，整轮记录不会因此增加件数。
 function addShellScans(raw) {
   const codes = splitManualCodes(raw);
-  const feedback = el("shellScanFeedback");
+  const feedback = el("scanMessage");
   if (!codes.length) return;
   if (codes.some(code => !isProductCode(code))) {
     feedback.textContent = "有格式不符的条码，请核对后重试。";
@@ -52,69 +79,16 @@ function addShellScans(raw) {
     if (hits) duplicate = true;
     shellScans.set(code, hits + 1);
   }
-  shellInput.value = "";
+  if (auditManual) shellInput.value = "";
+  updateAuditCount();
   feedback.textContent = duplicate ? "本次复扫有重复码，已标记次数。" : "已加入复扫清单。";
   void acknowledgeScan(false, duplicate);
   if (shellAuditData) renderShellAudit();
 }
 
-function stopShellCamera() {
-  shellCameraRun++;
-  shellCamera?.getTracks().forEach(track => track.stop());
-  shellCamera = null;
-  shellVideo.srcObject = null;
-  shellVideo.hidden = true;
-  shellCameraButton.textContent = "打开手机相机";
-}
-
-shellCameraButton.onclick = async () => {
-  if (shellCamera) {
-    stopShellCamera();
-    return;
-  }
-  const run = ++shellCameraRun;
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
-    if (run !== shellCameraRun) {
-      stream.getTracks().forEach(track => track.stop());
-      return;
-    }
-    shellCamera = stream;
-    shellVideo.srcObject = stream;
-    shellVideo.hidden = false;
-    shellCameraButton.textContent = "关闭手机相机";
-    await shellVideo.play();
-    const canvas = document.createElement("canvas");
-    const context = canvas.getContext("2d", {willReadFrequently:true});
-    let lastFrame = 0, lastSeen = 0, previous = "";
-    function scanFrame(now) {
-      if (run !== shellCameraRun) return;
-      if (now - lastFrame >= 140 && shellVideo.videoWidth && shellVideo.readyState >= 2) {
-        lastFrame = now;
-        canvas.width = Math.min(720, shellVideo.videoWidth);
-        canvas.height = Math.round(canvas.width * shellVideo.videoHeight / shellVideo.videoWidth);
-        context.drawImage(shellVideo, 0, 0, canvas.width, canvas.height);
-        const code = decodeProduct(context.getImageData(0, 0, canvas.width, canvas.height));
-        if (code) {
-          if (code !== previous || now - lastSeen > 650) addShellScans(code);
-          previous = code;
-          lastSeen = now;
-        }
-      }
-      requestAnimationFrame(scanFrame);
-    }
-    requestAnimationFrame(scanFrame);
-  } catch {
-    if (run !== shellCameraRun) return;
-    stopShellCamera();
-    el("shellScanFeedback").textContent = "相机未能开启，可以改用扫码枪或粘贴。";
-  }
-};
-window.addEventListener("pagehide", stopShellCamera);
-
 function clearShellAudit() {
   shellAuditRequest?.abort();
-  stopShellCamera();
+  el("auditGun").value = "";
   shellAuditData = null;
   el("shellAuditResults").replaceChildren();
   if (username !== "宁欣") {
@@ -125,7 +99,6 @@ function clearShellAudit() {
     shellInput.value = "";
     el("shellAuditScope").value = "current";
     selectAuditGroup("film");
-    el("shellScanFeedback").textContent = "";
   }
 }
 
@@ -185,14 +158,15 @@ function renderShellAudit() {
   );
 }
 
-async function openShellAudit() {
+async function openShellAudit(resetMode = true) {
+  if (resetMode) setAuditMode(false);
   shellAuditRequest?.abort();
   const request = shellAuditRequest = new AbortController();
   const status = el("shellAuditStatus");
   shellAuditData = null;
   el("shellAuditResults").replaceChildren();
   status.textContent = "正在核查…";
-  if (!cameraOnMobile) shellInput.focus({preventScroll:true});
+  if (!cameraOnMobile && !auditManual) el("auditGun").focus({preventScroll:true});
   try {
     const response = await fetch("/api/barcode-audit", {
       cache:"no-store",
@@ -209,14 +183,15 @@ async function openShellAudit() {
   }
 }
 
-el("reloadShellAudit").onclick = openShellAudit;
+el("reloadShellAudit").onclick = () => openShellAudit(false);
 el("shellAuditScope").onchange = () => { if (shellAuditData) renderShellAudit(); };
 el("clearShellScans").onclick = () => {
   shellScans.clear();
+  updateAuditCount();
   shellInput.value = "";
-  el("shellScanFeedback").textContent = "本次复扫清单已清空。";
+  el("scanMessage").textContent = "本次复扫清单已清空。";
   if (shellAuditData) renderShellAudit();
-  shellInput.focus({preventScroll:true});
+  if (auditManual) shellInput.focus({preventScroll:true});
 };
 el("shellScanForm").onsubmit = event => {
   event.preventDefault();

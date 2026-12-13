@@ -392,7 +392,7 @@ function ringSpecs(reportRows,total,top){
     const film=filmStats(reportRows);
     specs.push(
       spec("绝缘膜破损 · 形态占比","按全部绝缘膜破损件数计算。","破损总数（pcs）",film.forms,film.total,"ringFilmShape"),
-      spec("绝缘膜破损 · 位置占比","已记录位置 "+film.marked+" 件，未记录 "+(film.total-film.marked)+" 件。","已记位置（pcs）",film.positions,film.marked,"ringFilmPosition")
+      spec("绝缘膜破损 · 位置占比","破损共 "+film.total+" 件，其中 "+film.marked+" 件已标上、中、下。另有 "+(film.total-film.marked)+" 件未标位置，已计入破损总数。","已记位置（pcs）",film.positions,film.marked,"ringFilmPosition")
     );
     // 旧记录只计入未分类，分母仍包含无码件。
     const poleGrades=gradedShellStats(reportRows,6);

@@ -47,6 +47,7 @@ function route() {
   el("viewShellAudit").hidden = username !== "宁欣";
   if (hash === "shell-audit" && username === "宁欣") page = "shell-audit";
   stopCamera();
+  mountScanner(page === "shell-audit");
   scanLookup = Boolean(editing && hash === "lookup");
   locatedCode = "";
   scanId = /^scan\/\d+$/.test(hash) ? Number(hash.slice(5)) : 0;
