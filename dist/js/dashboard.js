@@ -272,11 +272,6 @@ function renderBoard(demo = false) {
 
     // 环形图单列前五项并合并其余项。
     const charts = boardNode("div", null, "charts");
-    const slices=top.slice();
-    const remaining=total-sum(top.map(item=>item.count));
-    if(remaining)slices.push({name:"其余不良项",count:remaining});
-    const share=ringPanel("不良项占比","按全部不良件数计算，前五项单列。","不良总件数",slices,total,"ringTop",palette);
-
     // 柱状图按编号排列，最大值决定柱高比例。
     const bars = boardNode("section", null, "panel barPanel");
     bars.append(
@@ -342,7 +337,7 @@ function renderBoard(demo = false) {
       subtotals.append(stat);
     }
     bars.append(subtotals);
-    charts.append(share, bars);
+    charts.append(bars);
 
     // 明细表保留数量为零的项目。
     const detail = boardNode("section", null, "panel");
@@ -369,44 +364,64 @@ function renderBoard(demo = false) {
     }
     wrapper.append(table);
     detail.append(wrapper);
+    const extra=boardNode("div",null,"charts filmCharts");
+    for(const r of ringSpecs(reportRows,total,top)){
+      if(hiddenRings.has(r.id))continue;
+      const node=ringPanel(r.title,r.description,r.center,r.slices,r.count,r.id,palette,r.id!=="ringTop");
+      if(r.id==="ringTop")charts.prepend(node);
+      else extra.append(node);
+    }
+    if(charts.childElementCount===1)bars.style.gridColumn="1 / -1";
+    box.append(ranks,charts);
+    if(extra.childElementCount)box.append(extra);
+    box.append(detail);
+  } catch {
+    el("boardTotal").textContent = "无法读取本机记录。";
+  }
+}
+
+// 管理页与汇总盘共用分母，隐藏的圆环仍参与管理页计数。
+let hiddenRings=new Set();
+function ringSpecs(reportRows,total,top){
+    const spec=(title,description,center,slices,count,id)=>({title,description,center,slices,count,id});
+    const slices=top.slice();
+    const remaining=total-sum(top.map(item=>item.count));
+    if(remaining)slices.push({name:"其余不良项",count:remaining});
+    const specs=[spec("不良项占比","按全部不良件数计算，前五项单列。","不良总件数",slices,total,"ringTop")];
+
     const film=filmStats(reportRows);
-    const filmCharts=boardNode("div",null,"charts filmCharts");
-    filmCharts.append(
-      ringPanel("绝缘膜破损 · 形态占比","按全部绝缘膜破损件数计算。","破损总数（pcs）",film.forms,film.total,"ringFilmShape",palette,true),
-      ringPanel("绝缘膜破损 · 位置占比","已记录位置 "+film.marked+" 件，未记录 "+(film.total-film.marked)+" 件。","已记位置（pcs）",film.positions,film.marked,"ringFilmPosition",palette,true)
+    specs.push(
+      spec("绝缘膜破损 · 形态占比","按全部绝缘膜破损件数计算。","破损总数（pcs）",film.forms,film.total,"ringFilmShape"),
+      spec("绝缘膜破损 · 位置占比","已记录位置 "+film.marked+" 件，未记录 "+(film.total-film.marked)+" 件。","已记位置（pcs）",film.positions,film.marked,"ringFilmPosition")
     );
-    const shellCharts=boardNode("div",null,"charts filmCharts");
     // 旧记录只计入未分类，分母仍包含无码件。
     const poleGrades=gradedShellStats(reportRows,6);
-    shellCharts.append(ringPanel("极柱残缺 · 轻中重","按全部极柱残缺件数计算。","件数（pcs）",
-      poleGrades,sum(poleGrades.map(x=>x.count)),"ringPoleGrade",palette,true));
+    specs.push(spec("极柱残缺 · 轻中重","按全部极柱残缺件数计算。","件数（pcs）",
+      poleGrades,sum(poleGrades.map(x=>x.count)),"ringPoleGrade"));
     for(const id of [28,35]){
       const slices=gradedShellStats(reportRows,id);
       if(id===35){
         const title="负极焊接区凹坑", total=sum(slices.map(s=>s.count));
         const by=(name,predicate)=>({name,count:sum(slices.filter(s=>predicate(s.name)).map(s=>s.count))});
         const types=[by("点状凹坑",n=>n.startsWith("点状凹坑")),by("普通凹坑",n=>n.startsWith("普通凹坑")),by("未分类",n=>n==="未分类")];
-        shellCharts.append(ringPanel(title+" · 类型","按全部负极焊接区凹坑件数计算。","件数（pcs）",types.filter(s=>s.count),total,"ringPitForm",palette,true));
+        specs.push(spec(title+" · 类型","按全部负极焊接区凹坑件数计算。","件数（pcs）",types.filter(s=>s.count),total,"ringPitForm"));
         for(const [shape,key] of [["点状凹坑","Point"],["普通凹坑","Normal"]]){
           const grades=["轻","中","重","未分类"].map(name=>by(name,n=>n===shape+" · "+(name==="未分类"?"程度未分类":name)));
           const pieces=sum(grades.map(s=>s.count));
-          shellCharts.append(ringPanel(shape+" · 轻中重","按本类凹坑件数计算。","件数（pcs）",grades,pieces,"ringPit"+key,palette,true));
+          specs.push(spec(shape+" · 轻中重","按本类凹坑件数计算。","件数（pcs）",grades,pieces,"ringPit"+key));
         }
         continue;
       }
       const edgeTypes = ["普通","点状","开裂","太阳纹","未分类"].map(name => ({
         name,count:sum(slices.filter(slice => slice.name.startsWith(name)).map(slice => slice.count)),
       }));
-      shellCharts.append(ringPanel("扣边变形 · 类型占比","按全部扣边变形件数计算。","件数（pcs）",
-        edgeTypes.filter(type => type.count),sum(edgeTypes.map(type => type.count)),"ringEdgeType",palette,true));
+      specs.push(spec("扣边变形 · 类型占比","按全部扣边变形件数计算。","件数（pcs）",
+        edgeTypes.filter(type => type.count),sum(edgeTypes.map(type => type.count)),"ringEdgeType"));
       for (const shape of ["点状","开裂"]) {
         const grades = slices.filter(slice => slice.name.startsWith(shape));
-        shellCharts.append(ringPanel("扣边变形 · "+shape+"轻中重","按本分类件数计算。","件数（pcs）",
-          grades,sum(grades.map(x=>x.count)),shape==="点状"?"ringShell28":"ringEdgeCrack",palette,true));
+        specs.push(spec("扣边变形 · "+shape+"轻中重","按本分类件数计算。","件数（pcs）",
+          grades,sum(grades.map(x=>x.count)),shape==="点状"?"ringShell28":"ringEdgeCrack"));
       }
     }
-    box.append(ranks, charts, filmCharts, shellCharts, detail);
-  } catch {
-    el("boardTotal").textContent = "无法读取本机记录。";
-  }
+    return specs;
 }

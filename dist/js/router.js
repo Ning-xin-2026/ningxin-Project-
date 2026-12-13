@@ -115,6 +115,7 @@ function route() {
   }
   if(page==="editor" && !entryPath(previousPath))keepDraftLease("claim");
   if(page==="catalog")renderCatalog();
+  if(page==="catalog" || page==="board")syncRings();
   if (page === "tables") openTables();
   else clearTables();
   if (page === "shell-audit") openShellAudit();

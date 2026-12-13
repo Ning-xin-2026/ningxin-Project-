@@ -66,3 +66,59 @@ el("catalogForm").onsubmit=event=>{
 window.addEventListener("focus",()=>{if(username)syncCatalog();});
 // 长时间停留在扫码页时同步其他设备修改的启用状态。
 setInterval(()=>{if(username && !document.hidden && (!el("scanner").hidden || !el("editor").hidden))syncCatalog();},15000);
+
+// 只在管理页加载实数，样例预览不会进入开关计数。
+let ringRevision="",ringBusy=false,ringSeq=0;
+function drawRings(){
+  const rows=readRows(),{total,top}=boardStats(rows);
+  el("ringList").replaceChildren(...ringSpecs(rows,total,top).map(({title,count,id})=>{
+    const row=boardNode("div"),visible=!hiddenRings.has(id);
+    const button=boardNode("button",visible?"显示":"隐藏");
+    button.type="button";
+    button.setAttribute("role","switch");
+    button.setAttribute("aria-checked",String(visible));
+    button.setAttribute("aria-label",title+" "+count+" 件，显示圆环");
+    button.disabled=ringBusy||!ringRevision;
+    button.onclick=()=>syncRings({id,visible:!visible});
+    row.append(boardNode("span",title),boardNode("strong",count+" 件"),button);
+    return row;
+  }));
+}
+async function syncRings(change){
+  if(ringBusy)return;
+  const admin=!el("catalog").hidden&&username==="宁欣";
+  if(change&&!admin)return;
+  const seq=++ringSeq,notice=el("ringNotice");
+  const headers={Authorization:"Bearer "+sessionStorage.getItem(tokenKey)};
+  const options={headers,cache:"no-store"};
+  if(admin)notice.textContent=change?"正在保存…":"正在核对本期件数…";
+  if(change){
+    ringBusy=true;
+    options.method="POST";
+    headers["Content-Type"]="application/json";
+    options.body=JSON.stringify({...change,action:"ring",revision:ringRevision});
+    drawRings();
+  }
+  try{
+    const [reply]=await Promise.all([fetch("/api/catalog?rings=1",options),admin&&!change?refreshShared():null]);
+    if(seq!==ringSeq)return;
+    if(!reply.ok)throw Error();
+    const data=await reply.json();
+    if(seq!==ringSeq)return;
+    if(!Array.isArray(data.hidden)||!data.revision)throw Error();
+    const changed=ringRevision!==data.revision;
+    ringRevision=data.revision;
+    hiddenRings=new Set(data.hidden);
+    if(changed&&!el("board").hidden)renderBoard();
+    notice.textContent=change?"已保存，"+(change.visible?"显示":"隐藏")+"该圆环。":el("syncNotice").textContent.includes("失败")?"共享数据未更新，请刷新件数。":"本期件数已更新";
+  }catch{
+    if(seq!==ringSeq)return;
+    ringRevision="";
+    notice.textContent=change?"未确认保存，请刷新件数后重试。":"开关读取失败，请刷新重试。";
+  }finally{
+    if(change)ringBusy=false;
+    if(seq===ringSeq&&!el("catalog").hidden)drawRings();
+  }
+}
+el("refreshRings").onclick=()=>syncRings();
+setInterval(()=>{if(username&&!document.hidden&&!el("board").hidden)syncRings();},15000);

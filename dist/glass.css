@@ -461,3 +461,9 @@ body {
 #endDay small{font-weight:500;white-space:nowrap}
 
 #scanInput{display:block;width:100%;box-sizing:border-box;font:inherit;padding:10px;resize:vertical}
+
+#ringList>div{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #ffffff80}
+#ringList strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+#ringList button{min-height:44px;white-space:nowrap}
+#ringList [aria-checked=true]{background:#1b3549;color:white}
+#ringList [aria-checked=false]{background:#ececf1;color:#554e57}

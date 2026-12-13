@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>品质管理 · Safe launch不良品数据汇总</title>
     <link rel="stylesheet" href="style.css" />
-    <link rel="stylesheet" href="glass.css?v=clear-text" />
+    <link rel="stylesheet" href="glass.css?v=rings-1" />
   </head>
   <body>
     <div class="coastScene" aria-hidden="true">
@@ -69,7 +69,7 @@
             <h2 id="recordLinkTitle">修改不良</h2>
             <p id="recordHint">查找并修改已保存的记录</p></a
           >
-          <a id="manageCatalog" href="#catalog" hidden><b class="symbol" aria-hidden="true">☷</b><h2>不良项管理</h2><p>新增项目与设置启用状态</p></a>
+          <a id="manageCatalog" href="#catalog" hidden><b class="symbol" aria-hidden="true">☷</b><h2>不良项与图表管理</h2><p>管理不良项和汇总盘圆环</p></a>
           <a id="viewTables" href="#tables" hidden><b class="symbol" aria-hidden="true">▦</b><h2>数据表查看</h2><p>查看轮次日志和产品条码</p></a>
           <a id="viewShellAudit" href="#shell-audit" hidden><b class="symbol" aria-hidden="true">✓</b><h2>条码核查</h2><p>复扫蓝膜和壳体条码，查重复和漏扫</p></a>
         </nav>
@@ -82,7 +82,11 @@
       <dialog id="endDialog" aria-labelledby="endTitle"><h2 id="endTitle">核对当日不良</h2>
         <p id="endSummary"></p><p id="endExplanation">确认后，以上已同步轮次的日志和条码将存入数据库，本期列表和汇总清零。未提交草稿保留。</p>
         <form method="dialog" class="viewTools"><button value="cancel" autofocus>返回</button><button value="confirm" id="endConfirm">核对无误，继续</button></form></dialog>
-      <section id="catalog" class="panel" hidden><h1>不良项管理</h1>
+      <section id="catalog" class="panel" hidden><h1>不良项与图表管理</h1>
+        <div class="viewTools"><h2>汇总盘圆环</h2><button id="refreshRings" type="button">刷新件数</button></div>
+        <p>按本期件数显示，开关对所有账号生效。隐藏圆环不影响录入和统计。</p>
+        <p id="ringNotice" role="status"></p><div id="ringList"></div>
+        <h2>不良项设置</h2>
         <form id="catalogForm" class="viewTools"><label>分类 <select id="catGroup"><option>蓝膜类</option><option>壳体类</option><option>其他类</option></select></label>
         <label>项目名称 <input id="catName" maxlength="40" required></label><button>新增并启用</button></form>
         <p role="status" id="catNotice"></p><div id="catList"></div></section>
@@ -257,14 +261,14 @@
     <script src="js/state.js?v=stable-draft-id"></script>
     <script src="js/entry.js?v=pole-grade-1"></script>
     <script src="js/shared.js?v=current-only-1"></script>
-    <script src="js/dashboard.js?v=pole-grade-1"></script>
+    <script src="js/dashboard.js?v=rings-1"></script>
     <script src="js/navigation.js?v=draft-lease"></script>
     <script src="js/damage.js?v=pole-grade-1"></script>
     <script src="js/scanner.js?v=current-only-1"></script>
     <script src="js/tables.js?v=1.1.0"></script>
     <script src="js/shell-audit.js?v=audit-1.1.0"></script>
-    <script src="js/catalog.js"></script>
-    <script src="js/router.js?v=shell-audit-1"></script>
+    <script src="js/catalog.js?v=rings-1"></script>
+    <script src="js/router.js?v=rings-1"></script>
     <script src="js/records.js?v=stable-draft-id"></script>
     <script src="js/end-day.js"></script>
     <script src="js/main.js?v=draft-lease"></script>
