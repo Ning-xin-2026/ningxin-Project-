@@ -38,7 +38,7 @@ function showBatchNotice(rows, logSheets) {
   const body = el("batchItems");
   body.replaceChildren();
   body.scrollTop = 0;
-  el("batchSummary").textContent = "本期有 " + alerts.length + " 项不良累计达到 50 件";
+  el("batchSummary").textContent = "本期共 " + alerts.length + " 项异常";
   for (const high of [true,false]) {
     const items = alerts.filter(item=>(item.count>=100)===high);
     if (!items.length) continue;

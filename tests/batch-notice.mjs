@@ -16,7 +16,7 @@ test("本期跨轮累计，排除归档和已删除，50和100分档且登录只
   const rows=[{counts:[49,20,99,99]},{counts:[0,30,0,1]},{deleted:true,counts:[100]},{archived:true,counts:[50]}];
   showBatchNotice(rows);showBatchNotice(rows);
   assert.equal(shown(),1);
-  assert.equal(summary.textContent,"本期有 3 项不良累计达到 50 件");
+  assert.equal(summary.textContent,"本期共 3 项异常");
   assert.deepEqual(body.children.map(b=>b.children[0].text),["重点关注","异常提醒"]);
   assert.deepEqual(body.children[0].children[1].children[0].children.map(x=>x.text),["04","丁"]);
   assert.deepEqual(body.children.map(block=>block.children.slice(1).map(line=>line.children[1].text)),[["100 件"],["99 件","50 件"]]);
