@@ -33,6 +33,6 @@ test("点状分布排除其他形态的位置，未标点状保留在分母",()=
  for(const r of [record,{counts,filmTotals:{forms:[2,1,0,1],positions:[0,0,1]}}]){
  const ring=specs([{record:r}],4,[]).find(x=>x.id==="ringFilmPosition");
  assert.equal(ring.count,2);
- assert.deepEqual(ring.slices.map(x=>x.count),[0,0,1,1]);
+ assert.deepEqual(ring.slices,[{name:"下",count:1},{name:"未标位置",count:1}]);
  }
 });
