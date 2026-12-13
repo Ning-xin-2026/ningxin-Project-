@@ -488,7 +488,7 @@ body {
   padding:clamp(20px,4vh,38px) 17px 22px;
   border:1px solid #ecffffb8;
   border-radius:36px;
-  /* 海浪作为透光底纹，避免下层工作台的文字与公告重叠。 */
+  /* 沿用页面当前风景作为透光底纹，避免下层工作台的文字与公告重叠。 */
   background:linear-gradient(155deg,#06466b61,#00294485 48%,#00314b94),
     linear-gradient(#00162d33,#00162d33);
   -webkit-backdrop-filter:blur(15px);
@@ -503,7 +503,7 @@ body {
 }
 #batchNotice::before{
   content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;
-  background:linear-gradient(#00315733,#002b44a6),url(ocean.webp) 55% center/cover;
+  background:linear-gradient(#14203859,#101c31aa),var(--landscape) center 56% / cover no-repeat;
   opacity:.68;
 }
 #batchNotice[open]{display:flex;flex-direction:column;align-items:stretch}

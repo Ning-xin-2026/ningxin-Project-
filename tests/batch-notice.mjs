@@ -31,3 +31,21 @@ test("丁工日志忽略分类小计，建军汇总与普通账号公告一致",
   assert.deepEqual(batchAlerts([],log),summary);
   assert.deepEqual(summary.map(x=>x.count),[100,50]);
 });
+
+test("公告与页面共用海浪、云朵、沙丘，刷新同一页面不单独换景",()=>{
+  const read=file=>readFileSync(new URL("../dist/"+file,import.meta.url),"utf8");
+  const css=read("glass.css");
+  const root={dataset:{}};
+  const rotate=Function("document","localStorage","el",read("js/navigation.js")+"\nreturn rotateLandscape;")(
+    {documentElement:root},{getItem:()=>null,setItem(){}},()=>({}));
+  for(const selector of [".coastPhoto {","#batchNotice::before{"]){
+    const rule=css.slice(css.indexOf("\n"+selector)).split("}")[0];
+    assert.match(rule,/var\(--landscape\)/);
+    assert.doesNotMatch(rule,/url\(/);
+  }
+  for(const [page,scene] of [["home","ocean"],["board","clouds"],["board","clouds"],["records","dunes"],["home","ocean"]]){
+    rotate(page);
+    assert.equal(root.dataset.landscape,scene);
+    assert.ok(css.includes("--landscape: url("+scene+".webp)"));
+  }
+});
