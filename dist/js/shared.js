@@ -71,7 +71,7 @@ async function checkBarcodeHistory(codes,roundId,token,lease,action){
       signal:AbortSignal.timeout(5000),
       body:JSON.stringify({codes:codes.slice(start,start+500),id:roundId,lease,action}),
     });
-    if(!response.ok)throw Error("无法查询历史条码");
+    if(!response.ok)throw Error("无法查询本期条码");
     matches.push(...await response.json());
   }
   return matches;

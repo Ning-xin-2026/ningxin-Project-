@@ -43,23 +43,17 @@ function validRound(r,catalog,previous){
   return Object.entries(r.labels||{}).every(([key,v])=>["30","31","32","33"].includes(key)&&typeof v==="string"&&v.length<=40)
     &&Object.values(r.codeTimes||{}).concat(Object.values(r.scanStarted||{})).every(t=>Number.isSafeInteger(t)&&t>0&&t<8640000000000000-28800000);
 }
-// 只查仍有效的活动记录及已归档记录。旧版本用于审计，不占用已纠正的条码。
+// 以结束当日不良为界，跨零点继续查重，归档仅供核查。
 const barcodeMatchesSql = `
   SELECT wanted.value AS code, r.id, c.item_id AS itemId,
          json_extract(r.payload,'$.time') AS time, 0 AS archived
     FROM json_each(?) wanted
     JOIN live_code_lookup c ON c.code=wanted.value
-    JOIN live_rounds r ON r.id=c.round_id AND r.id<>?
-  UNION ALL
-  SELECT wanted.value, c.round_id, c.item_id,
-         json_extract(l.payload,'$.time'), 1
-    FROM json_each(?) wanted
-    JOIN closed_codes c ON c.code=wanted.value AND c.round_id<>?
-    JOIN closed_logs l ON l.id=c.round_id`;
+    JOIN live_rounds r ON r.id=c.round_id AND r.id<>?`;
 
 function barcodeQueryArgs(codes,id){
   const values=JSON.stringify(codes);
-  return [values,id,values,id];
+  return [values,id];
 }
 async function findBarcodeMatches(db,codes,id){
   if(!codes.length)return [];
@@ -188,6 +182,61 @@ async function rounds(request,env,path){
   const busy=await env.DB.prepare(barcodeLeaseMatchesSql).bind(...leaseArgs).all();
   if(busy.results.length)return json({message:"条码正在其他草稿中录入，未保存",duplicates:busy.results},409);
   return json({message:"记录已变动，请刷新后再操作"},409);
+}
+
+// 一次读取活动和归档轮次，避免归档中途把同一轮读两次。
+async function shellAudit(request, env, both = false) {
+  if (request.method !== "GET") return json({}, 405);
+  const session = await auth(request, env, "/api/session");
+  if (!session.ok) return session;
+  if ((await session.json()).name !== "宁欣") return json({}, 403);
+  await ensureRoundStore(env);
+  const {items} = await readCatalog(env.BUCKET);
+  const catalog = new Map(items.map(item => [Number(item.id), item]));
+  const {results} = await env.DB.prepare(
+    "SELECT payload, 0 AS archived FROM live_rounds WHERE coalesce(json_extract(payload,'$.deleted'),0)=0 " +
+    "UNION ALL SELECT payload, 1 AS archived FROM closed_logs"
+  ).all();
+  const codes = new Map(), missing = [];
+  for (const {payload, archived} of results) {
+    const round = JSON.parse(payload);
+    for (let index = 0; index < round.counts.length; index++) {
+      const id = index + 1;
+      const item = catalog.get(id);
+      const shell = item?.group === "壳体类";
+      const film = item?.group === "蓝膜类";
+      const entries = round.codes?.[id] || [];
+      if (!entries.length && !shell && !film) continue;
+      const location = {
+        id: round.id, time: round.time, person: round.person, archived, shell, film,
+        item: id + ". " + (round.labels?.[id] || item?.name || "未知项目"),
+      };
+      for (const raw of entries) {
+        const code = raw.trim().toUpperCase();
+        if (!code) continue;
+        if (!codes.has(code)) codes.set(code, []);
+        codes.get(code).push(location);
+      }
+      const gap = round.counts[index] - entries.filter(code => code.trim()).length;
+      if ((shell || film) && gap > 0) missing.push({...location, gap});
+    }
+  }
+  // 两类共用同一份查询结果。保留跨类别重复位置，缺码按所属类别单独统计。
+  const groups = {shell: [], film: []}, duplicates = [];
+  for (const [code, locations] of codes) {
+    locations.sort((a, b) => b.time - a.time);
+    for (const group of ["shell", "film"]) {
+      const selected = locations.filter(row => row[group]);
+      if (selected.length) groups[group].push({code, locations: selected});
+    }
+    if (locations.length > 1 && locations.some(row => row.shell || (both && row.film))) {
+      duplicates.push({code, locations});
+    }
+  }
+  missing.sort((a, b) => b.time - a.time);
+  if (both) return json({groups, duplicates, missing});
+  // 兼容未刷新的旧版工作台。
+  return json({shellCodes: groups.shell, duplicates, missing: missing.filter(row => row.shell)});
 }
 
 // 数据表仅供宁欣和丁工查看，服务端独立校验角色。

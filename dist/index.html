@@ -71,6 +71,7 @@
           >
           <a id="manageCatalog" href="#catalog" hidden><b class="symbol" aria-hidden="true">☷</b><h2>不良项管理</h2><p>新增项目与设置启用状态</p></a>
           <a id="viewTables" href="#tables" hidden><b class="symbol" aria-hidden="true">▦</b><h2>数据表查看</h2><p>查看轮次日志和产品条码</p></a>
+          <a id="viewShellAudit" href="#shell-audit" hidden><b class="symbol" aria-hidden="true">✓</b><h2>条码核查</h2><p>复扫蓝膜和壳体条码，查重复和漏扫</p></a>
         </nav>
         <button id="endDay" type="button" hidden>
           <span>结束当日不良</span>
@@ -93,6 +94,31 @@
         <label id="shiftPicker" hidden>日期与班次 <select id="viewShift"></select></label>
           <div class="excelLinks"><a href="/api/excel/log" download>下载日志表</a><a href="/api/excel/codes" download>下载条码表</a></div>
         <p id="viewStatus" role="status"></p><div id="viewGrid" tabindex="0" aria-label="数据表，可横向滚动"></div>
+      </section>
+      <section id="shell-audit" class="panel" hidden>
+        <h1>条码核查</h1>
+        <div class="viewTools" role="group" aria-label="核查类别">
+          <button type="button" id="auditFilm" aria-pressed="true">蓝膜</button>
+          <button type="button" id="auditShell" aria-pressed="false">壳体</button>
+          <button id="reloadShellAudit" type="button">重新核查</button>
+        </div>
+        <p>两类复扫清单相互独立，仅在当前页面会话保留，不改变不良件数。</p>
+        <form id="shellScanForm">
+          <label for="shellScanInput">现场扫码或粘贴条码</label>
+          <textarea id="shellScanInput" rows="2" placeholder="扫码枪回车提交，也可粘贴多行"></textarea>
+          <div class="viewTools">
+            <button type="submit">加入复扫清单</button>
+            <button id="shellScanCamera" type="button" hidden>打开手机相机</button>
+            <button id="clearShellScans" type="button">清空本次复扫</button>
+          </div>
+        </form>
+        <video id="shellScanVideo" playsinline muted hidden style="max-width:100%"></video>
+        <label>系统记录范围
+          <select id="shellAuditScope"><option value="current">本期</option><option value="all">本期和已归档</option></select>
+        </label>
+        <p id="shellScanFeedback" role="status"></p>
+        <p id="shellAuditStatus" role="status"></p>
+        <div id="shellAuditResults"></div>
       </section>
       <!-- 汇总盘容器，由统计脚本填充 -->
       <section id="board" hidden>
@@ -227,17 +253,18 @@
     </main>
     <script src="vendor/jsQR.js"></script>
     <!-- 按依赖顺序加载各功能，最后由 main 初始化页面。 -->
-    <script src="js/catalog-seed.js?v=pit-type-2"></script>
+    <script src="js/catalog-seed.js?v=1.1.0"></script>
     <script src="js/state.js?v=stable-draft-id"></script>
     <script src="js/entry.js"></script>
-    <script src="js/shared.js?v=stable-draft-id"></script>
-    <script src="js/dashboard.js?v=pit-rings-3"></script>
+    <script src="js/shared.js?v=current-only-1"></script>
+    <script src="js/dashboard.js?v=1.1.0"></script>
     <script src="js/navigation.js?v=draft-lease"></script>
-    <script src="js/damage.js?v=shell-grade"></script>
-    <script src="js/scanner.js?v=mobile-camera-1"></script>
-    <script src="js/tables.js?v=shell-grade"></script>
+    <script src="js/damage.js?v=1.1.0"></script>
+    <script src="js/scanner.js?v=current-only-1"></script>
+    <script src="js/tables.js?v=1.1.0"></script>
+    <script src="js/shell-audit.js?v=audit-1.1.0"></script>
     <script src="js/catalog.js"></script>
-    <script src="js/router.js?v=jinbo-shell-entry-1"></script>
+    <script src="js/router.js?v=shell-audit-1"></script>
     <script src="js/records.js?v=stable-draft-id"></script>
     <script src="js/end-day.js"></script>
     <script src="js/main.js?v=draft-lease"></script>

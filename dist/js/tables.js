@@ -43,7 +43,7 @@ function renderSheet(){
       th.append(copy);
       for(const subtype of (itemId===28?[subtypes[1],...subtypes.slice(3),subtypes[0]]:subtypes).filter(Boolean)){
         const suffix="（"+subtype+"）";
-        const suffixes=itemId===28&&subtype===subtypes[1]?[suffix,...subtypes.slice(3).map(title=>"（"+title+"）")]:[suffix];
+        const suffixes=itemId===28&&subtype===subtypes[1]?[suffix,...subtypes.slice(3,6).map(title=>"（"+title+"）")]:[suffix];
         const matching=values.flatMap(value=>{
           const matched=suffixes.find(end=>value.endsWith(end));
           return matched?[value.slice(0,-matched.length)]:[];
@@ -62,6 +62,11 @@ function renderSheet(){
           }
         };
         th.append(button);
+      }
+      if (itemId === 28 && canWrite() && isEnabled(itemId)) {
+        const paste = boardNode("a", "去粘贴开裂条码");
+        paste.href = "#scan/28/7";
+        th.append(document.createTextNode(" "), paste);
       }
       if (/^14\./.test(label)) {
         const matches = rows.slice(1).map(row => typeof row[column] === "string"

@@ -6,7 +6,8 @@ let severityBase=0;
 const severityTools=el("severityTools");
 const severityButtons=[...severityTools.querySelectorAll("button")];
 function severityGroup(id,type){
-  if(id===28 && (type===2 || type>=4))return {base:4,name:"点状"};
+  if(id===28 && type>=7 && type<=9)return {base:7,name:"开裂"};
+  if(id===28 && (type===2 || (type>=4 && type<=6)))return {base:4,name:"点状"};
   if((id===35 || id===36) && type)return type<4?{base:1,name:"点状凹坑"}:{base:4,name:"普通凹坑"};
   return null;
 }
@@ -111,9 +112,9 @@ el("damagePrompt").addEventListener("close",()=>{
 });
 function showSubtypeChoices(id){
   el("damageHeading").textContent=names[id-1]+"分类";
-  const choices=id===28?[2,1]:(id===35||id===36)?[1,4]:subtypeNames[id].map((_,i)=>i+1);
+  const choices=id===28?[2,7,1]:(id===35||id===36)?[1,4]:subtypeNames[id].map((_,i)=>i+1);
   el("damageChoices").replaceChildren(...choices.map(type=>{
-    const title=id===28?(type===2?"点状":"普通"):(id===35||id===36)?(type===1?"点状凹坑":"普通凹坑"):damageTitle(type,id);
+    const title=id===28?(severityGroup(id,type)?.name||"普通"):(id===35||id===36)?(type===1?"点状凹坑":"普通凹坑"):damageTitle(type,id);
     const link=boardNode("a",title,"scanLink");
     link.href=scanPath("scan/"+id+"/"+type);
     return link;

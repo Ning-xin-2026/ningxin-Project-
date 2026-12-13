@@ -201,9 +201,12 @@ function gradedShellStats(rows,id){
     }
   }
   const slices=id===28?[
-    ...["轻","中","重"].map((name,i)=>({name,count:counts[i+3]})),{name:"点状未分级",count:counts[1]}
+    ...subtypeNames[28].slice(3).map((name,i)=>({name,count:counts[i+3]})),
+    {name:"点状未分级",count:counts[1]},
+    {name:"普通",count:counts[0]},
+    {name:"太阳纹",count:counts[2]},
   ]:subtypeNames[35].map((name,i)=>({name,count:counts[i]}));
-  if(id===35)slices.push({name:"未分类",count:Math.max(0,pieces-sum(counts))});
+  slices.push({name:"未分类",count:Math.max(0,pieces-sum(counts))});
   return slices.filter(x=>x.count);
 }
 function renderBoard(demo = false) {
@@ -387,9 +390,16 @@ function renderBoard(demo = false) {
         }
         continue;
       }
-      const title=id===28?"扣边变形 · 点状轻中重":"负极凹坑 · 分类及轻中重";
-      const description=id===28?"按点状扣边变形件数计算。":"按全部负极凹坑件数计算。";
-      shellCharts.append(ringPanel(title,description,"件数（pcs）",slices,sum(slices.map(x=>x.count)),"ringShell"+id,palette,true));
+      const edgeTypes = ["普通","点状","开裂","太阳纹","未分类"].map(name => ({
+        name,count:sum(slices.filter(slice => slice.name.startsWith(name)).map(slice => slice.count)),
+      }));
+      shellCharts.append(ringPanel("扣边变形 · 类型占比","按全部扣边变形件数计算。","件数（pcs）",
+        edgeTypes.filter(type => type.count),sum(edgeTypes.map(type => type.count)),"ringEdgeType",palette,true));
+      for (const shape of ["点状","开裂"]) {
+        const grades = slices.filter(slice => slice.name.startsWith(shape));
+        shellCharts.append(ringPanel("扣边变形 · "+shape+"轻中重","按本分类件数计算。","件数（pcs）",
+          grades,sum(grades.map(x=>x.count)),shape==="点状"?"ringShell28":"ringEdgeCrack",palette,true));
+      }
     }
     box.append(ranks, charts, filmCharts, shellCharts, detail);
   } catch {

@@ -298,11 +298,11 @@ document.addEventListener("click",event=>{
      !event.target.closest(".scanFooter a, #backButton"))return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  el("scanMessage").textContent="正在核对历史条码，请稍候再返回。";
+  el("scanMessage").textContent="正在核对本期条码，请稍候再返回。";
 },true);
 async function scanHistory(codes){
   pendingHistoryChecks++;
-  el("scanMessage").textContent="正在核对历史条码…";
+  el("scanMessage").textContent="正在核对本期条码…";
   try{return await requestBarcodeLease(codes,editing?.record.id||"",draft);}
   catch{return null;}
   finally{pendingHistoryChecks--;}
@@ -336,7 +336,7 @@ async function recordScannedCode(raw){
   const matches=await scanHistory([code]);
   if(!stillScanning(scope))return;
   if(matches?.length){
-    showReceipt(matches[0].pendingOwner?"其他人正在录入 · 本次不计数":"历史重复码 · 本次不计数",code);
+    showReceipt(matches[0].pendingOwner?"其他人正在录入 · 本次不计数":"本期重复码 · 本次不计数",code);
     el("scanMessage").textContent=barcodeMatchText(matches[0]);
     acknowledgeScan(false,true);
     return;

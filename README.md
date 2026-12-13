@@ -21,7 +21,7 @@
 | 本轮件数、无码补录、扫码定位、复制或删除条码、跨不良项归属选择 | `dist/js/entry.js`、`dist/js/scanner.js`、`dist/js/state.js`、`dist/js/damage.js` |
 | 不良项目管理、壳体与蓝膜分类、破损位置、凹坑类型及轻中重 | `dist/js/catalog-seed.js`、`dist/js/catalog.js`、`worker/catalog.mjs` |
 | 草稿续填、保存核对、修改轮次、共享同步 | `dist/js/state.js`、`dist/js/records.js`、`dist/js/shared.js`、`worker/rounds.mjs` |
-| 跨轮及归档查重、五分钟草稿占用、并发提交保护、轮次版本记录 | `worker/rounds.mjs`、`drizzle/` |
+| 本期跨轮查重、五分钟草稿占用、并发提交保护、轮次版本记录 | `worker/rounds.mjs`、`drizzle/` |
 | TOP 统计、环形图、分类占比 | `dist/js/dashboard.js` |
 | 数据表、整列和按分类复制、日志及条码 Excel 下载 | `dist/js/tables.js`、`worker/excel.mjs` |
 | 结束当日不良、归档核对、原条码保留 | `dist/js/end-day.js`、`worker/archive.mjs` |
@@ -36,3 +36,11 @@
 `dist/` 内的 HTML、CSS、JS 是可直接编辑的前端源码。`worker/` 是后端业务源码，`scripts/local-dev.mjs` 提供 Node HTTP 和本地存储适配，`drizzle/` 保存建表及迁移 SQL。修改不良项时，先看 `catalog-seed.js` 的项目编号和细类约定。
 
 本地 SQLite 文件保存轮次，`store.json` 保存目录配置等键值数据。需要保留本机测试记录时，先停止服务，再复制整个 `local-data/` 目录。Git 项目初次启动会建立空库。
+
+## 1.1.0 条码核查
+
+宁欣登录后进入「条码核查」，选择蓝膜或壳体。扫码枪回车、粘贴多行或使用手机相机均可复扫。切换类别保留各自的复扫清单和未提交文字，清空仅影响选中类别。刷新网页或退出账号后清单清除。
+
+默认核查本期。手动选「本期和已归档」可追溯旧码，系统重复包含跨类别的相同条码。未复扫、现场多扫、系统缺码分别统计。核查不提交生产轮次。正常录入仅检查当前未归档轮次及有效草稿占用。
+
+使用 Node.js 24 执行 `npm test`，测试使用临时数据。服务端入口为 `/api/barcode-audit`，旧版壳体接口保留兼容。

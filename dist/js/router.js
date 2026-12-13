@@ -44,6 +44,8 @@ function route() {
   const tablesOnly = username === "丁工";
   if (hash === "tables" && (username === "宁欣" || tablesOnly)) page = "tables";
   el("viewTables").hidden = username !== "宁欣" && !tablesOnly;
+  el("viewShellAudit").hidden = username !== "宁欣";
+  if (hash === "shell-audit" && username === "宁欣") page = "shell-audit";
   stopCamera();
   scanLookup = Boolean(editing && hash === "lookup");
   locatedCode = "";
@@ -106,7 +108,7 @@ function route() {
     ? "查找并修改已保存的记录"
     : "只读查看已保存的轮次";
   el("newRecord").hidden = !writable;
-  for (const id of ["login", "home", "board", "editor", "records", "scanner","tables","catalog","damage"])
+  for (const id of ["login", "home", "board", "editor", "records", "scanner","tables","catalog","damage","shell-audit"])
     el(id).hidden = page !== id;
   if (page === "scanner") {
     setScanMode(false);
@@ -115,6 +117,8 @@ function route() {
   if(page==="catalog")renderCatalog();
   if (page === "tables") openTables();
   else clearTables();
+  if (page === "shell-audit") openShellAudit();
+  else clearShellAudit();
   if (page === "records") renderRecords();
   if (page === "board") renderBoard();
   if (page === "records" || page === "board" || page === "home") refreshShared();

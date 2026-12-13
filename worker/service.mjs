@@ -67,6 +67,8 @@ export default {async fetch(request,env){
     }
   }
   if(path==="/api/barcode-check")return checkBarcodes(request,env);
+  if(path==="/api/barcode-audit")return shellAudit(request,env,true);
+  if(path==="/api/shell-audit")return shellAudit(request,env);
   if(path==="/api/end-day")return endDay(request,env);
   if(path==="/api/catalog")return catalogApi(request,env);
   if(path==="/api/table-view")return tableView(request,env);
