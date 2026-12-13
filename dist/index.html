@@ -5,18 +5,29 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>品质管理 · Safe launch不良品数据汇总</title>
     <link rel="stylesheet" href="style.css" />
-    <link rel="stylesheet" href="glass.css?v=batch-1" />
+    <link rel="stylesheet" href="glass.css?v=notice-ios-1" />
   </head>
   <body>
     <div class="coastScene" aria-hidden="true">
       <div class="coastPhoto"></div>
       <div class="coastLight"></div>
     </div>
-    <dialog id="batchNotice" aria-labelledby="batchTitle">
-      <form method="dialog"><button autofocus aria-label="关闭公告">×</button></form>
+    <dialog id="batchNotice" aria-labelledby="batchTitle" aria-describedby="batchSummary">
+      <form method="dialog" class="batchDismiss">
+        <button autofocus aria-label="关闭公告">
+          <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32">
+            <circle cx="16" cy="16" r="16" fill="currentColor" opacity=".11"/>
+            <path d="M11 11l10 10M21 11L11 21" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </form>
+      <svg class="batchBell" aria-hidden="true" viewBox="0 0 48 48">
+        <path fill="currentColor" d="M24 8a2 2 0 0 0-2 2v1c-5 1-8 5-8 11 0 5-1 7-3 9-1.6 1.7-.6 4 1.8 4h22.4c2.4 0 3.4-2.3 1.8-4-2-2-3-4-3-9 0-6-3-10-8-11v-1a2 2 0 0 0-2-2M20 37a4.1 4.1 0 0 0 8 0"/>
+      </svg>
       <h2 id="batchTitle">批量异常公告</h2>
-      <p>本期已保存的不良项 · 按累计件数排序</p>
-      <div id="batchItems"></div>
+      <p id="batchSummary"></p>
+      <div id="batchItems" tabindex="0" role="region" aria-label="本期异常明细"></div>
+      <form method="dialog" class="batchDone"><button>知道了</button></form>
     </dialog>
     <!-- 站内导航和当前用户 -->
     <header id="workspaceHeader" hidden>
@@ -278,7 +289,7 @@
     <script src="js/catalog-seed.js?v=pole-grade-1"></script>
     <script src="js/state.js?v=stable-draft-id"></script>
     <script src="js/entry.js?v=pole-grade-1"></script>
-    <script src="js/shared.js?v=batch-1"></script>
+    <script src="js/shared.js?v=notice-ios-1"></script>
     <script src="js/dashboard.js?v=point-position-1"></script>
     <script src="js/navigation.js?v=draft-lease"></script>
     <script src="js/damage.js?v=pole-grade-1"></script>

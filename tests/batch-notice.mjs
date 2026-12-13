@@ -5,17 +5,20 @@ const src=readFileSync(new URL("../dist/js/shared.js",import.meta.url),"utf8");
 function setup(){
   let shown=0;
   const node=(tag,text,style)=>({tag,text,style,children:[],append(...items){this.children.push(...items)},replaceChildren(){this.children=[]}});
-  const body=node("div");
+  const body=node("div"), summary=node("p");
   const api=Function("catalogItems","el","boardNode","username",src.slice(src.indexOf("let batchNoticePending"),src.indexOf("function roundContents"))+
     "batchNoticePending=true;return {batchAlerts,showBatchNotice}")(
-    ["甲","乙","丙","丁"].map(name=>({name})),id=>id==="batchItems"?body:{showModal(){shown++}},node,"宁欣");
-  return {...api,body,shown:()=>shown};
+    ["甲","乙","丙","丁"].map(name=>({name})),id=>id==="batchItems"?body:id==="batchSummary"?summary:{showModal(){shown++}},node,"宁欣");
+  return {...api,body,summary,shown:()=>shown};
 }
 test("本期跨轮累计，排除归档和已删除，50和100分档且登录只弹一次",()=>{
-  const {showBatchNotice,body,shown}=setup();
+  const {showBatchNotice,body,summary,shown}=setup();
   const rows=[{counts:[49,20,99,99]},{counts:[0,30,0,1]},{deleted:true,counts:[100]},{archived:true,counts:[50]}];
   showBatchNotice(rows);showBatchNotice(rows);
   assert.equal(shown(),1);
+  assert.equal(summary.textContent,"本期有 3 项不良累计达到 50 件");
+  assert.deepEqual(body.children.map(b=>b.children[0].text),["重点关注","异常提醒"]);
+  assert.deepEqual(body.children[0].children[1].children[0].children.map(x=>x.text),["04","丁"]);
   assert.deepEqual(body.children.map(block=>block.children.slice(1).map(line=>line.children[1].text)),[["100 件"],["99 件","50 件"]]);
   const low=setup();
   low.showBatchNotice([{counts:[49]}]);

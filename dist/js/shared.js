@@ -37,14 +37,20 @@ function showBatchNotice(rows, logSheets) {
   const dialog = el("batchNotice");
   const body = el("batchItems");
   body.replaceChildren();
+  body.scrollTop = 0;
+  el("batchSummary").textContent = "本期有 " + alerts.length + " 项不良累计达到 50 件";
   for (const high of [true,false]) {
     const items = alerts.filter(item=>(item.count>=100)===high);
     if (!items.length) continue;
     const block = boardNode("section",null,high ? "batchHigh" : "batchWatch");
-    block.append(boardNode("h3",high ? "100 件及以上" : "50–99 件"));
+    const heading = boardNode("h3",high ? "重点关注" : "异常提醒");
+    heading.append(boardNode("small", high ? "100 件及以上" : "50–99 件"));
+    block.append(heading);
     for(const item of items) {
       const line = boardNode("div");
-      line.append(boardNode("span",item.id+". "+item.name),boardNode("strong",item.count+" 件"));
+      const label = boardNode("span");
+      label.append(boardNode("small",String(item.id).padStart(2,"0")), boardNode("span",item.name));
+      line.append(label,boardNode("strong",item.count+" 件"));
       block.append(line);
     }
     body.append(block);
