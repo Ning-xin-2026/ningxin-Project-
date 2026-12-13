@@ -123,7 +123,7 @@ function route() {
   else clearShellAudit();
   if (page === "records") renderRecords();
   if (page === "board") renderBoard();
-  if (page === "records" || page === "board" || page === "home") refreshShared();
+  if (page === "records" || page === "board" || page === "home" || (batchNoticePending && !tablesOnly)) refreshShared();
   if (page === "editor") {
     const lookup = el("editLookup");
     lookup.hidden = !editing;
@@ -156,6 +156,7 @@ function route() {
 // 登录通过服务端验证后才加载该账号的草稿，并按身份展示入口。
 function signIn(name) {
   username = accounts.includes(name) || ["建军","丁工"].includes(name) ? name : "访客";
+  batchNoticePending = true;
   sharedRows.clear();
   sessionStorage.setItem(sessionKey, username);
   entryDraft = readDraft();
@@ -213,6 +214,8 @@ el("logout").onclick = async () => {
   try { const reply = await fetch("/api/trial/logout", {method:"POST"}); if (!reply.ok) throw Error(); } catch { alert("退出失败，请重试。"); return; }
   loginAttempt++; sessionStorage.removeItem(tokenKey);
   sessionStorage.removeItem(sessionKey);
+  batchNoticePending = false;
+  el("batchNotice").close();
   username = "";
   editing = null;
   entryDraft = fresh();

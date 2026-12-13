@@ -5,13 +5,19 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>品质管理 · Safe launch不良品数据汇总</title>
     <link rel="stylesheet" href="style.css" />
-    <link rel="stylesheet" href="glass.css?v=full-audit-1" />
+    <link rel="stylesheet" href="glass.css?v=batch-1" />
   </head>
   <body>
     <div class="coastScene" aria-hidden="true">
       <div class="coastPhoto"></div>
       <div class="coastLight"></div>
     </div>
+    <dialog id="batchNotice" aria-labelledby="batchTitle">
+      <form method="dialog"><button autofocus aria-label="关闭公告">×</button></form>
+      <h2 id="batchTitle">批量异常公告</h2>
+      <p>本期已保存的不良项 · 按累计件数排序</p>
+      <div id="batchItems"></div>
+    </dialog>
     <!-- 站内导航和当前用户 -->
     <header id="workspaceHeader" hidden>
       <button id="backButton" type="button" aria-label="返回上一页">
@@ -272,15 +278,15 @@
     <script src="js/catalog-seed.js?v=pole-grade-1"></script>
     <script src="js/state.js?v=stable-draft-id"></script>
     <script src="js/entry.js?v=pole-grade-1"></script>
-    <script src="js/shared.js?v=current-only-1"></script>
+    <script src="js/shared.js?v=batch-1"></script>
     <script src="js/dashboard.js?v=point-position-1"></script>
     <script src="js/navigation.js?v=draft-lease"></script>
     <script src="js/damage.js?v=pole-grade-1"></script>
     <script src="js/scanner.js?v=audit-camera-2"></script>
-    <script src="js/tables.js?v=1.1.0"></script>
+    <script src="js/tables.js?v=batch-1"></script>
     <script src="js/shell-audit.js?v=full-audit-1"></script>
     <script src="js/catalog.js?v=rings-1"></script>
-    <script src="js/router.js?v=audit-camera-2"></script>
+    <script src="js/router.js?v=batch-1"></script>
     <script src="js/records.js?v=stable-draft-id"></script>
     <script src="js/end-day.js"></script>
     <script src="js/main.js?v=draft-lease"></script>

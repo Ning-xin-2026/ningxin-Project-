@@ -123,6 +123,7 @@ async function openTables(kind="log"){
     if(!response.ok)throw Error(response.status===401||response.status===403?"请用宁欣账号重新登录":"读取失败，请点刷新重试");
     const sheets=await response.json();
     if(version!==viewVersion)return;
+    if(username==="丁工" && kind==="log") showBatchNotice([],sheets);
     viewSheets=sheets.sort((a,b)=>b[0].localeCompare(a[0],"zh-CN"));
     const select=el("viewShift");
     viewSheets.forEach(([title],i)=>select.add(new Option(title,String(i))));

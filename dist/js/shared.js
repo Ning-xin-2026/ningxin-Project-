@@ -1,6 +1,57 @@
 "use strict";
 // 云端轮次和本机旧记录按相同轮次编号合并，草稿继续留在设备上。
 // 只比较业务字段，服务端产生的版本、补录人和时间单独保存。
+// 公告只取本次登录后首次同步的本期数据。只读账号继续使用各自有权访问的接口。
+let batchNoticePending = false;
+function batchAlerts(rows, logSheets) {
+  const totals = new Map();
+  function add(id, name, value) {
+    if (!Number.isFinite(value) || value <= 0) return;
+    const item = totals.get(id) || {id, name, count:0};
+    item.count += value;
+    if (item.name !== name) item.name = "自定义项（多个名称）";
+    totals.set(id,item);
+  }
+  if (logSheets) {
+    // 丁工的日志含类别小计，仅读取带编号的不良项列。
+    for (const [, [header,...records]] of logSheets) {
+      header.forEach((label,i) => {
+        const match = /^(\d+)\.\s*(.+)$/.exec(label);
+        if (match) for (const record of records) add(Number(match[1]),match[2],record[i]);
+      });
+    }
+  } else {
+    for (const row of rows) {
+      if (row.deleted || row.archived) continue;
+      row.counts?.forEach((count,i)=>add(i+1,row.labels?.[i+1] || catalogItems[i]?.name || "不良项",count));
+    }
+  }
+  return [...totals.values()].filter(item=>item.count>=50)
+    .sort((a,b)=>b.count-a.count || a.id-b.id);
+}
+function showBatchNotice(rows, logSheets) {
+  if (!batchNoticePending || !username) return;
+  const alerts = batchAlerts(rows, logSheets);
+  batchNoticePending = false;
+  if (!alerts.length) return;
+  const dialog = el("batchNotice");
+  const body = el("batchItems");
+  body.replaceChildren();
+  for (const high of [true,false]) {
+    const items = alerts.filter(item=>(item.count>=100)===high);
+    if (!items.length) continue;
+    const block = boardNode("section",null,high ? "batchHigh" : "batchWatch");
+    block.append(boardNode("h3",high ? "100 件及以上" : "50–99 件"));
+    for(const item of items) {
+      const line = boardNode("div");
+      line.append(boardNode("span",item.id+". "+item.name),boardNode("strong",item.count+" 件"));
+      block.append(line);
+    }
+    body.append(block);
+  }
+  dialog.showModal();
+}
+
 function roundContents(r){
   return JSON.stringify([r.counts,r.codes||{},r.damageTypes||{},r.positions||{},r.codeTimes||{},
     r.scanHits||{},r.scanStarted||{},r.labels||{},r.note||""]);
@@ -21,6 +72,7 @@ async function refreshShared() {
     const rows = await response.json();
     if (sequence !== refreshSequence || username !== identity) return;
     sharedRows = new Map(rows.map(r => [rowPrefix+r.id, r.deleted ? null : JSON.stringify(r)]));
+    showBatchNotice(rows);
     el("syncNotice").textContent = "共享记录已更新。Excel 包含已同步轮次。";
     if (!el("records").hidden) renderRecords();
     if (!el("board").hidden) renderBoard();
