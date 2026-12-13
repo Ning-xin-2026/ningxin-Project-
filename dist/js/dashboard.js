@@ -190,7 +190,7 @@ function gradedShellStats(rows,id){
   const counts=Array(subtypeNames[id].length).fill(0);
   let pieces=0;
   for(const {record} of rows){
-    for(const itemId of id===35?[35,36]:[28]){
+    for(const itemId of id===35?[35,36]:[id]){
       pieces+=record.counts[itemId-1]||0;
       const summary=record.shellTotals?.[itemId];
       if(summary){counts.forEach((_,i)=>{counts[i]+=summary[i]||0;});continue;}
@@ -205,7 +205,7 @@ function gradedShellStats(rows,id){
     {name:"点状未分级",count:counts[1]},
     {name:"普通",count:counts[0]},
     {name:"太阳纹",count:counts[2]},
-  ]:subtypeNames[35].map((name,i)=>({name,count:counts[i]}));
+  ]:subtypeNames[id].map((name,i)=>({name,count:counts[i]}));
   slices.push({name:"未分类",count:Math.max(0,pieces-sum(counts))});
   return slices.filter(x=>x.count);
 }
@@ -376,6 +376,10 @@ function renderBoard(demo = false) {
       ringPanel("绝缘膜破损 · 位置占比","已记录位置 "+film.marked+" 件，未记录 "+(film.total-film.marked)+" 件。","已记位置（pcs）",film.positions,film.marked,"ringFilmPosition",palette,true)
     );
     const shellCharts=boardNode("div",null,"charts filmCharts");
+    // 旧记录只计入未分类，分母仍包含无码件。
+    const poleGrades=gradedShellStats(reportRows,6);
+    shellCharts.append(ringPanel("极柱残缺 · 轻中重","按全部极柱残缺件数计算。","件数（pcs）",
+      poleGrades,sum(poleGrades.map(x=>x.count)),"ringPoleGrade",palette,true));
     for(const id of [28,35]){
       const slices=gradedShellStats(reportRows,id);
       if(id===35){

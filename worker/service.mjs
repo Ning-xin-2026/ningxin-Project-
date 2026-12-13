@@ -41,10 +41,10 @@ export default {async fetch(request,env){
       if(name==="建军" && path==="/api/rounds"){
         const counts=[], forms=Array(subtypeNames[14].length).fill(0);
         const positions=Array(filmPositions.length).fill(0);
-        const shellTotals=Object.fromEntries([28,35,36].map(id=>[id,Array(subtypeNames[id].length).fill(0)]));
+        const shellTotals=Object.fromEntries([6,28,35,36].map(id=>[id,Array(subtypeNames[id].length).fill(0)]));
         for(const row of await liveRows(env)){
           if(row.deleted)continue;
-          for (const id of [28,35,36]) {
+          for (const id of [6,28,35,36]) {
             for (const code of row.codes?.[id] || []) {
               const type = row.damageTypes?.["code:"+code];
               if (type > 0 && type <= shellTotals[id].length) shellTotals[id][type-1]++;

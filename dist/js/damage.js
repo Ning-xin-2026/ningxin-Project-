@@ -6,6 +6,7 @@ let severityBase=0;
 const severityTools=el("severityTools");
 const severityButtons=[...severityTools.querySelectorAll("button")];
 function severityGroup(id,type){
+  if(id===6)return {base:1,name:"轻中重"};
   if(id===28 && type>=7 && type<=9)return {base:7,name:"开裂"};
   if(id===28 && (type===2 || (type>=4 && type<=6)))return {base:4,name:"点状"};
   if((id===35 || id===36) && type)return type<4?{base:1,name:"点状凹坑"}:{base:4,name:"普通凹坑"};

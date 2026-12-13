@@ -49,7 +49,7 @@ function buildCounter(id) {
   }
   const link = boardNode("a", "填入", "scanLink");
   link.href = scanPath("scan/" + id);
-  if (isEnabled(id) && subtypeNames[id]) link.onclick = event => {
+  if (id!==6 && isEnabled(id) && subtypeNames[id]) link.onclick = event => {
     event.preventDefault();
     classificationParent = id;
     el("damageQuestion").textContent = name + "是否分类？";
