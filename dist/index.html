@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>品质管理 · Safe launch不良品数据汇总</title>
     <link rel="stylesheet" href="style.css" />
-    <link rel="stylesheet" href="glass.css?v=clear-text" />
+    <link rel="stylesheet" href="glass.css?v=audit-camera-1" />
   </head>
   <body>
     <div class="coastScene" aria-hidden="true">
@@ -102,21 +102,28 @@
           <button type="button" id="auditShell" aria-pressed="false">壳体</button>
           <button id="reloadShellAudit" type="button">重新核查</button>
         </div>
-        <p>两类复扫清单相互独立，仅在当前页面会话保留，不改变不良件数。</p>
-        <form id="shellScanForm">
-          <label for="shellScanInput">现场扫码或粘贴条码</label>
-          <textarea id="shellScanInput" rows="2" placeholder="扫码枪回车提交，也可粘贴多行"></textarea>
-          <div class="viewTools">
-            <button type="submit">加入复扫清单</button>
-            <button id="shellScanCamera" type="button" hidden>打开手机相机</button>
-            <button id="clearShellScans" type="button">清空本次复扫</button>
+        <div class="scanPanel">
+          <div id="auditPreview"></div>
+          <div class="scanTotals"><span id="auditCountLabel">蓝膜已复扫</span><span><strong id="auditCount">0</strong> 件</span></div>
+          <div id="auditSounds"></div>
+          <div class="scanTabs" aria-label="复扫方式">
+            <button id="auditAuto" type="button" aria-pressed="true">扫码器录入</button>
+            <button id="auditManual" type="button" aria-pressed="false">手动录入</button>
           </div>
-        </form>
-        <video id="shellScanVideo" playsinline muted hidden style="max-width:100%"></video>
+          <div id="auditLens"></div>
+          <form id="auditGunForm">
+            <label>外接扫码枪<input id="auditGun" autocomplete="off" inputmode="none" placeholder="点此接收扫码枪，扫描后自动回车入列"></label>
+          </form>
+          <form id="shellScanForm" hidden>
+            <label>产品码<textarea id="shellScanInput" rows="4" spellcheck="false" placeholder="粘贴多个条码，每行一个"></textarea></label>
+            <button type="submit">加入复扫清单</button>
+          </form>
+        </div>
+        <p>两类复扫清单相互独立，仅在当前页面会话保留，不改变不良件数。</p>
+        <div class="viewTools"><button id="clearShellScans" type="button">清空本次复扫</button></div>
         <label>系统记录范围
           <select id="shellAuditScope"><option value="current">本期</option><option value="all">本期和已归档</option></select>
         </label>
-        <p id="shellScanFeedback" role="status"></p>
         <p id="shellAuditStatus" role="status"></p>
         <div id="shellAuditResults"></div>
       </section>
@@ -260,11 +267,11 @@
     <script src="js/dashboard.js?v=1.1.0"></script>
     <script src="js/navigation.js?v=draft-lease"></script>
     <script src="js/damage.js?v=1.1.0"></script>
-    <script src="js/scanner.js?v=current-only-1"></script>
+    <script src="js/scanner.js?v=audit-camera-1"></script>
     <script src="js/tables.js?v=1.1.0"></script>
-    <script src="js/shell-audit.js?v=audit-1.1.0"></script>
+    <script src="js/shell-audit.js?v=audit-camera-1"></script>
     <script src="js/catalog.js"></script>
-    <script src="js/router.js?v=shell-audit-1"></script>
+    <script src="js/router.js?v=audit-camera-1"></script>
     <script src="js/records.js?v=stable-draft-id"></script>
     <script src="js/end-day.js"></script>
     <script src="js/main.js?v=draft-lease"></script>

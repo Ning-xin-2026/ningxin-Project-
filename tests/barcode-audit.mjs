@@ -66,3 +66,52 @@ test("复扫清单、待粘贴内容和清空操作按类别隔离，默认只�
   el("shellAuditScope").onchange();
   assert.match(status(),/已复扫 2.*系统重复 1/);
 });
+
+test("核查与录入共用相机，复扫不写草稿，手动录入释放镜头，电脑端常闭",async()=>{
+  const read=file=>readFileSync(new URL("../dist/js/"+file+".js",import.meta.url),"utf8");
+  const scanner=read("scanner");
+  const part=(start,end)=>scanner.slice(scanner.indexOf(start),scanner.indexOf(end,scanner.indexOf(start)));
+  const code=part('"use strict";',"// 次数统计")+part("function stopCamera()", "\n}\n")+"\n}\n"+
+    part("// 两页共用镜头","// 手动录入时释放镜头")+read("shell-audit")+
+    "\nreturn {mountScanner,setAuditMode,stopCamera,startCamera,rotateCamera}";
+  for (const mobile of [true,false]) {
+    let frame,stopped=0,opened=0,recorded=0;
+    const nodes={};
+    const el=id=>nodes[id]??={style:{},value:"",focus(){},append(){},before(){},after(){},setAttribute(){},
+      closest:()=>el("window"),clientWidth:320,clientHeight:180,videoWidth:640,videoHeight:480,readyState:2,play:async()=>{}};
+    el("camera").parentElement=el("tools");
+    const track={stop(){stopped++}};
+    const navigator={userAgent:mobile?"iPhone":"Windows",mediaDevices:{async getUserMedia(){
+      opened++;return {getTracks:()=>[track],getVideoTracks:()=>[track]};
+    }}};
+    const document={createComment:()=>el("comment"),createElement:()=>({getContext:()=>({drawImage(){},getImageData(){}})})};
+    const product="0ZZ"+"1".repeat(21);
+    const context={el,navigator,document,window:{addEventListener(){}},username:"宁欣",classifyDialog:{},
+      cancelAnimationFrame(){},requestAnimationFrame(fn){frame=fn},recordScannedCode(){recorded++},
+      decodeProduct:()=>product,splitManualCodes:s=>[s],isProductCode:()=>true,acknowledgeScan(){}};
+    const api=Function(...Object.keys(context),code)(...Object.values(context));
+    api.stopCamera();
+    api.mountScanner(true);
+    api.setAuditMode(false);
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(opened,Number(mobile));
+    if(mobile){
+      frame(300);frame(600);
+      assert.equal(el("auditCount").textContent,"1");
+      await el("zoom").onclick();
+      api.rotateCamera.onclick();
+      assert.match(el("scanVideo").style.transform,/rotate\(90deg\) scale\(2\)/);
+      api.setAuditMode(true);
+      assert.equal(stopped,1);
+      assert.equal(el("scanVideo").srcObject,null);
+      frame(900);
+    }
+    el("auditShell").onclick();
+    assert.equal(el("auditCount").textContent,"0");
+    el("auditGun").value=product;
+    el("auditGunForm").onsubmit({preventDefault(){}});
+    assert.equal(el("auditCount").textContent,"1");
+    assert.equal(recorded,0);
+    api.mountScanner(false);
+  }
+});
