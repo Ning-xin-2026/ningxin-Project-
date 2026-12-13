@@ -56,7 +56,7 @@ export default {async fetch(request,env){
             const shape=(row.damageTypes?.[key]||0)-1;
             const position=filmPositions.indexOf(row.positions?.[key]);
             if(shape>=0 && shape<forms.length)forms[shape]++;
-            if(position>=0)positions[position]++;
+            if(shape===0 && position>=0)positions[position]++;
           }
         }
         return json([{id:"summary",counts,filmTotals:{forms,positions},shellTotals}]);

@@ -176,13 +176,15 @@ function filmStats(rows){
       const form=forms[(record.damageTypes?.[key]||0)-1];
       if(form)form.count++;
       const position=positions.find(item=>item.name===record.positions?.[key]);
-      if(position)position.count++;
+      if(form===forms[0] && position)position.count++;
     }
   }
   const unknown=total-sum(forms.map(item=>item.count));
   if(unknown>0)forms.push({name:"未分类",count:unknown});
   const marked=sum(positions.map(item=>item.count));
-  return {total,marked,forms:forms.filter(item=>item.count),positions:positions.filter(item=>item.count)};
+  const points=forms[0].count;
+  if(points>marked)positions.push({name:"未标位置",count:points-marked});
+  return {total,marked,points,forms:forms.filter(item=>item.count),positions:positions.filter(item=>item.count)};
 }
 
 // 汇总盘同时支持实际记录和仅供预览的示例数量。
@@ -392,7 +394,7 @@ function ringSpecs(reportRows,total,top){
     const film=filmStats(reportRows);
     specs.push(
       spec("绝缘膜破损 · 形态占比","按全部绝缘膜破损件数计算。","破损总数（pcs）",film.forms,film.total,"ringFilmShape"),
-      spec("绝缘膜破损 · 位置占比","破损共 "+film.total+" 件，其中 "+film.marked+" 件已标上、中、下。另有 "+(film.total-film.marked)+" 件未标位置，已计入破损总数。","已记位置（pcs）",film.positions,film.marked,"ringFilmPosition")
+      spec("绝缘膜破损 · 点状位置分布","只统计点状破损的上、中、下位置。","点状总数（pcs）",film.positions,film.points,"ringFilmPosition")
     );
     // 旧记录只计入未分类，分母仍包含无码件。
     const poleGrades=gradedShellStats(reportRows,6);
