@@ -82,7 +82,7 @@ test("四栏助手按本期计数，不纳入归档，不发网络请求",()=>{
     return list[2*i+1].textContent;
   });
   assert.match(texts[0],/100 件/);assert.match(texts[1],/重点关注/);
-  assert.match(texts[2],/1 轮/);assert.match(texts[3],/尚未接入/);
+  assert.match(texts[2],/1 轮/);assert.match(texts[3],/仅宁欣账号可用/);
   assert.match(source("workbench.css"),/-webkit-tap-highlight-color:transparent/);
 });
 test("助手走工作台导航，返回原页面",()=>{

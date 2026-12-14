@@ -56,7 +56,10 @@
   }
   function expand(index){
     let text='';
-    if(index===3) text='尚未接入 DeepSeek，暂不发送问题或工作台数据。';
+    if(index===3){
+      if(typeof username!=='undefined' && username==='宁欣' && window.openFishChat){expand(-1);window.openFishChat();return;}
+      text='问答仅宁欣账号可用。';
+    }
     else if(index>=0){
       try { text=digest()[index]||'暂无已同步的本期记录。'; }
       catch { text='汇总读取失败，请在数据汇总盘核对。'; }

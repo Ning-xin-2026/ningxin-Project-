@@ -1,0 +1,40 @@
+#fishChat[open]{
+  position:fixed;inset:0;width:100%;max-width:none;height:100vh;height:100dvh;max-height:none;
+  display:flex;flex-direction:column;background:white;color:#111;padding:0;border:0;margin:0;
+  border-radius:0;overflow:hidden;box-shadow:none;font:16px/1.6 system-ui,sans-serif;
+}
+body:has(#fishChat[open]){overflow:hidden}
+#fishChat *{text-shadow:none;box-sizing:border-box}
+#fishChat button{background:transparent;border:none;color:inherit;font:inherit;padding:0;display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:44px}
+#fishChat svg:not(.fcHello svg){width:24px;height:24px}
+#fishChat .fcTop,#fishChat .fcBottom,#fishChat .fcLog{width:min(100%,800px);margin-inline:auto}
+#fishChat .fcTop{display:flex;justify-content:space-between;padding:calc(14px + env(safe-area-inset-top)) 16px 6px}
+#fishChat .fcTop>div,#fishChat #fcMenu,#fishChat aside{
+ background:white;border:1px solid #0002;border-radius:32px;box-shadow:0 8px 28px #0002,0 2px 4px #0001;display:flex;align-items:center
+}
+#fishChat #fcSound{position:relative}
+#fcSound[aria-pressed=false]::after{content:"";width:24px;height:2px;background:black;transform:rotate(45deg);position:absolute;box-shadow:0 2px white}
+#fishChat aside{position:absolute;z-index:2;top:calc(70px + env(safe-area-inset-top));left:max(16px,50% - 384px);width:min(330px,90%);max-height:70%;overflow:auto;display:block;padding:10px 18px 20px;border-radius:20px}
+#fishChat aside p,#fishChat output,#fishChat [role=status]{color:#596577;font-size:13px}
+#fishChat aside input{width:100%;font:inherit;padding:10px;border:1px solid #ddd;border-radius:10px}
+#fishChat aside form button{display:flex;background:#4767ee;border-radius:12px;color:white;margin-top:10px;width:100%}
+#fishChat .fcLog{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px 18px}
+#fishChat .fcHello{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-size:clamp(15px,4vw,20px);text-align:center}
+#fishChat .fcLog p{white-space:pre-wrap;overflow-wrap:anywhere;margin:14px 0;color:#16191f;font:inherit}
+#fishChat .fcLog .user{margin-left:auto;background:#edf2ff;border-radius:18px;padding:9px 15px;width:fit-content;max-width:87%}
+#fishChat .fcBottom{padding:0 12px calc(12px + env(safe-area-inset-bottom))}
+#fishChat [role=status]{text-align:center;margin:0 0 6px}
+#fishChat #fcSend{border:1px solid #0003;border-radius:29px;padding:13px 11px 5px;box-shadow:0 6px 20px #0001}
+#fishChat textarea{display:block;border:none;resize:none;outline:none;background:transparent;color:#111;font:16px/1.45 system-ui;width:100%;padding:2px 6px}
+#fishChat textarea::placeholder{color:#9fa1a6}
+#fishChat .fcTools{display:flex;align-items:center;gap:7px}
+#fishChat .fcTools button[aria-pressed],#fishChat #fcQuick button{
+ border-radius:24px;height:32px;padding:0 10px;gap:5px;border:1px solid #ddd;font-size:13px;white-space:nowrap
+}
+#fishChat .fcTools button[aria-pressed=true]{background:#eef2ff;color:#466bff;border-color:#d3dfff}
+#fishChat .fcTools button[aria-pressed] svg{width:15px;height:15px}
+#fishChat #fcAdd{margin-left:auto}
+#fishChat #fcGo{margin-left:-7px}
+#fishChat #fcQuick{display:flex;gap:6px;overflow:auto;padding:5px}
+#fishChat [hidden]{display:none!important}
+@media(max-width:360px){#fishChat .fcTools{gap:4px}#fishChat .fcTools button[aria-pressed]{padding:0 6px;font-size:12px}}
