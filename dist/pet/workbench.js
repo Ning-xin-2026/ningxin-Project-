@@ -14,28 +14,31 @@
   logoutButton.before(toggle);
 
   // 只读当前账号已同步的本期快照，不触发新请求，不读取未提交草稿。
-  const preview = document.createElement('dialog');
-  preview.id = 'petPreview';
+  const preview = document.getElementById('fish');
   preview.setAttribute('aria-label','大肥鱼助手');
   function node(tag,text){
     const element=document.createElement(tag);
     element.textContent=text;
     return element;
   }
-  const close=node('button','‹ 返回');
-  close.type='button';
-  close.onclick=()=>preview.close();
-  const heading=node('div','');
-  heading.append(close,node('h2','大肥鱼助手'));
-  preview.append(heading);
-  const sections=['目检播报汇总','批量异常汇总','交接班汇总','问问大肥鱼'].map(title=>{
-    const item=node('details','');
+  preview.append(node('h1','大肥鱼助手'));
+  const list=node('div','');
+  list.id='fishList';
+  preview.append(list);
+  const sections=['目检播报汇总','批量异常汇总','交接班汇总','问问大肥鱼'].map((title,i)=>{
+    const row=node('div','');
+    const button=node('button','查看');
+    button.type='button';
     const content=node('p','');
-    item.append(node('summary',title),content);
-    preview.append(item);
-    return {item,content};
+    content.id='fishInfo'+i;
+    content.hidden=true;
+    button.setAttribute('aria-controls',content.id);
+    button.setAttribute('aria-expanded','false');
+    row.append(node('span',title),button);
+    list.append(row,content);
+    button.onclick=()=>expand(content.hidden?i:-1);
+    return {button,content};
   });
-  document.body.append(preview);
   function digest(){
     if(typeof username==='undefined'||!username)return [];
     if(username==='丁工')return Array(3).fill('当前账号请在数据表查看中核对本期日志。');
@@ -51,21 +54,27 @@
       (username==='建军'?'':'已同步 '+rows.length+' 轮 · ')+'本期不良 '+total+' 件\n重点关注 '+high+' 项 · 异常提醒 '+(alerts.length-high)+' 项\n仅汇总本期数据，交接时请核对现场处置进度。'
     ];
   }
-  function populate(){
-    let texts=[];
-    try { texts=digest(); } catch { texts=Array(3).fill('汇总读取失败，请在数据汇总盘核对。'); }
-    sections.forEach(({item,content},i)=>{
-      item.open=false;
-      content.textContent=i===3?'尚未接入 DeepSeek，暂不发送问题或工作台数据。':
-        texts[i]||'暂无已同步的本期记录。';
+  function expand(index){
+    let text='';
+    if(index===3) text='尚未接入 DeepSeek，暂不发送问题或工作台数据。';
+    else if(index>=0){
+      try { text=digest()[index]||'暂无已同步的本期记录。'; }
+      catch { text='汇总读取失败，请在数据汇总盘核对。'; }
+    }
+    sections.forEach(({button,content},i)=>{
+      const open=i===index;
+      button.textContent=open?'收起':'查看';
+      button.setAttribute('aria-expanded',String(open));
+      content.hidden=!open;
+      content.textContent=open?text:'';
     });
   }
-  const blocked = ['login','editor','scanner','shell-audit','damage','catalog']
+  new MutationObserver(()=>expand(-1)).observe(preview,{attributes:true,attributeFilter:['hidden']});
+  const blocked = ['login','editor','scanner','shell-audit','damage','catalog','fish']
     .map(id=>document.getElementById(id)).filter(Boolean);
   function syncPet(){
     const busy = header.hidden || blocked.some(page=>!page.hidden) ||
       !!document.activeElement?.matches('input,textarea,select,[contenteditable="true"]');
-    if ((busy || !pet.enabled) && preview.open) preview.close();
     toggle.hidden = busy;
     toggle.setAttribute('aria-checked',String(pet.enabled));
     toggle.title = pet.enabled ? '关闭桌宠' : '开启桌宠';
@@ -74,7 +83,7 @@
   toggle.onclick = () => {pet.show(!pet.enabled);syncPet()};
   pet.el.addEventListener('petopen',()=>{
     syncPet();
-    if(!pet.el.hidden && !preview.open) {populate();preview.showModal();}
+    if(!pet.el.hidden) location.hash='fish';
   });
   const observer = new MutationObserver(syncPet);
   for (const node of [header,...blocked,...document.querySelectorAll('dialog')])

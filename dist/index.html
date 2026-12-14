@@ -41,8 +41,9 @@
     <!-- updates-start -->
     <nav id="releaseNav" aria-label="更新记录">
       <details>
-        <summary><b>更新记录</b><time datetime="2026-12-14">12.14</time><span>双击桌宠打开大肥鱼助手</span></summary>
+        <summary><b>更新记录</b><time datetime="2026-12-14">12.14</time><span>双击进入新版大肥鱼助手</span></summary>
         <ol>
+          <li><time datetime="2026-12-14">12.14</time><div><strong>大肥鱼独立页面</strong><p>双击桌宠进入四类列表，点击查看展开，左上角返回工作台。</p></div></li>
           <li><time datetime="2026-12-14">12.14</time><div><strong>大肥鱼助手</strong><p>单击互动，双击查看目检、批量异常和交接班汇总。问问大肥鱼暂未接入。</p></div></li>
           <li><time datetime="2026-12-14">12.14</time><div><strong>首页更新栏 · 凹坑三分类</strong><p>顶栏下方可直接查看最近更新，轻点展开历史记录。</p></div></li>
           <li><time datetime="2026-12-14">12.14</time><div><strong>负极焊接区凹坑分三类</strong><p>点状、圆形、弧形均可选轻中重，汇总盘、条码复制和 Excel 同步更新。顶部可展开更新记录。</p></div></li>
@@ -305,6 +306,7 @@
           <div id="list"></div>
         </section>
       </section>
+    <section id="fish" class="panel" hidden></section>
     </main>
     <script src="vendor/jsQR.js"></script>
     <!-- 按依赖顺序加载各功能，最后由 main 初始化页面。 -->
@@ -319,15 +321,15 @@
     <script src="js/tables.js?v=pit3-1"></script>
     <script src="js/shell-audit.js?v=full-audit-1"></script>
     <script src="js/catalog.js?v=rings-1"></script>
-    <script src="js/router.js?v=batch-1"></script>
+    <script src="js/router.js?v=fish3"></script>
     <script src="js/records.js?v=stable-draft-id"></script>
     <script src="js/end-day.js"></script>
     <script src="js/main.js?v=draft-lease"></script>
     <script defer src="js/updates.js?v=visible2"></script>
     <!-- pet-start -->
-    <link rel="stylesheet" href="pet/workbench.css?v=fish2" />
+    <link rel="stylesheet" href="pet/workbench.css?v=fish3" />
     <script defer src="pet/pet.js?v=pet1" data-size="104" data-bottom="74" data-paused></script>
-    <script defer src="pet/workbench.js?v=fish2"></script>
+    <script defer src="pet/workbench.js?v=fish3"></script>
     <!-- pet-end -->
   </body>
 </html>

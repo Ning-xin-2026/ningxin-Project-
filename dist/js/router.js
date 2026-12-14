@@ -89,6 +89,7 @@ function route() {
     page = "home";
   if (summaryOnly) page = "board";
   if (tablesOnly) page = "tables";
+  if (username && address === "fish") page = "fish";
   rotateLandscape(editing && page === "editor" ? address : page);
   if (page === "login") pageTrail.length = 0;
   else trackPage(editing || scanId || page==="damage" ? address : page);
@@ -109,7 +110,7 @@ function route() {
     ? "查找并修改已保存的记录"
     : "只读查看已保存的轮次";
   el("newRecord").hidden = !writable;
-  for (const id of ["login", "home", "board", "editor", "records", "scanner","tables","catalog","damage","shell-audit"])
+  for (const id of ["login", "home", "fish", "board", "editor", "records", "scanner","tables","catalog","damage","shell-audit"])
     el(id).hidden = page !== id;
   if (page === "scanner") {
     setScanMode(false);

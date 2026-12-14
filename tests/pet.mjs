@@ -19,8 +19,10 @@ function setup(off=false){
   Object.assign(doc,{hidden:false,currentScript:{src:"https://example.org/pet/pet.js",dataset:{},hasAttribute:()=>true},
     createElement:t=>t==="dialog"?(preview=new Node()):new Node(),body:new Node(),
     getElementById:id=>nodes[id]??=new Node(),querySelectorAll:()=>[preview],querySelector:()=>preview.open?preview:null});
+  preview=doc.getElementById('fish');
+  const location={set hash(value){preview.hidden=value!=='fish';observe()}};
   const store=new Map([["bluepet.hidden",off?"1":"0"]]);
-  const context=vm.createContext({document:doc,window:{},URL,Image:class{naturalWidth=1248},CustomEvent,
+  const context=vm.createContext({document:doc,window:{},location,URL,Image:class{naturalWidth=1248},CustomEvent,
     localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},
     MutationObserver:class{constructor(fn){observe=fn}observe(){}},innerWidth:375,innerHeight:812,
     performance:{now:()=>now},addEventListener(){},matchMedia:()=>({matches:true}),
@@ -37,15 +39,15 @@ test("单击互动、双击打开助手、拖拽抛出后回落",()=>{
   assert.equal(pet.el.hidden,true);
   nodes.workspaceHeader.hidden=false;observe();
   tap();flush();assert.equal(pet.el.dataset.state,"angry");
-  tap();tap();flush();assert.equal(preview.open,true);assert.equal(pet.el.hidden,true);
-  preview.close();assert.equal(pet.el.hidden,false);
+  tap();tap();flush();assert.equal(preview.hidden,false);assert.equal(pet.el.hidden,true);
+  preview.hidden=true;observe();assert.equal(pet.el.hidden,false);
   tap();flush();assert.equal(pet.el.dataset.state,"wave");
   pet.el.onpointerdown(event());pet.el.onpointermove(event(-120,-100));
   assert.equal(pet.el.dataset.state,"drag");
   pet.el.onpointerup(event());assert.equal(pet.el.dataset.state,"flight");
   for(let i=0;i<250;i++)step();
   assert.equal(pet.el.dataset.state,"idle");
-  assert.equal(preview.open,false);
+  assert.equal(preview.hidden,true);
 });
 test("独立开关、自动暂停与待处理的单击互不干扰",()=>{
   const {pet,nodes,toggle,store,doc,observe,tap,flush}=setup(true);
@@ -68,10 +70,27 @@ test("四栏助手按本期计数，不纳入归档，不发网络请求",()=>{
     batchAlerts:rows=>[{name:"划伤",count:rows[0].counts[0]}]});
   nodes.workspaceHeader.hidden=false;observe();tap();tap();
   assert.equal(pet.el.id,"fishSprite");
-  const items=preview.children.slice(1);
+  const list=preview.children[1].children;
+  const items=list.filter((_,i)=>i%2===0);
   assert.deepEqual(items.map(i=>i.children[0].textContent),["目检播报汇总","批量异常汇总","交接班汇总","问问大肥鱼"]);
-  const texts=items.map(i=>i.children[1].textContent);
+  const texts=items.map((item,i)=>{
+    const b=item.children[1];
+    b.onclick();
+    assert.equal(list[2*i+1].hidden,false);
+    assert.equal(b.textContent,"收起");
+    if(i)assert.equal(list[2*i-1].hidden,true);
+    return list[2*i+1].textContent;
+  });
   assert.match(texts[0],/100 件/);assert.match(texts[1],/重点关注/);
   assert.match(texts[2],/1 轮/);assert.match(texts[3],/尚未接入/);
   assert.match(source("workbench.css"),/-webkit-tap-highlight-color:transparent/);
+});
+test("助手走工作台导航，返回原页面",()=>{
+  const back={};
+  const ctx=vm.createContext({el:()=>back,history:{replaceState(a,b,url){back.target=url}},route(){back.updated=true}});
+  vm.runInContext(readFileSync(new URL("../dist/js/navigation.js",import.meta.url),"utf8"),ctx);
+  ctx.trackPage("home");ctx.trackPage("board");ctx.trackPage("fish");
+  back.onclick();
+  assert.equal(back.target,"#board");
+  assert.equal(back.updated,true);
 });
