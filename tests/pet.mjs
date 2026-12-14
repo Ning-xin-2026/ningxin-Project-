@@ -63,7 +63,7 @@ test("独立开关、自动暂停与待处理的单击互不干扰",()=>{
   nodes.editor.hidden=false;observe();nodes.editor.hidden=true;observe();
   assert.equal(pet.el.hidden,true);assert.deepEqual([...store],[["bluepet.hidden","1"]]);
 });
-test("四栏助手按本期计数，不纳入归档，不发网络请求",()=>{
+test("五栏助手按本期计数，不纳入归档，不发网络请求",()=>{
   const {context,nodes,observe,tap,preview,pet}=setup();
   Object.assign(context,{username:"宁欣",sharedRows:new Map([[1,'{"counts":[100]}'],[2,'{"archived":true,"counts":[300]}']]),
     boardStats:rows=>({total:rows.reduce((n,r)=>n+r.record.counts[0],0),top:[]}),
@@ -72,7 +72,7 @@ test("四栏助手按本期计数，不纳入归档，不发网络请求",()=>{
   assert.equal(pet.el.id,"fishSprite");
   const list=preview.children[1].children;
   const items=list.filter((_,i)=>i%2===0);
-  assert.deepEqual(items.map(i=>i.children[0].textContent),["目检播报汇总","批量异常汇总","交接班汇总","问问大肥鱼"]);
+  assert.deepEqual(items.map(i=>i.children[0].textContent),["目检播报汇总","批量异常汇总","交接班汇总","问问大肥鱼","往期数量及日期合算"]);
   const texts=items.map((item,i)=>{
     const b=item.children[1];
     b.onclick();

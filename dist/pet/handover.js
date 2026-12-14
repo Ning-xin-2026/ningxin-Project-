@@ -56,7 +56,7 @@ function followText(date,place,name,first,shift,previous,n){
     "发现批量日期："+Number(m)+"月"+Number(d)+"日"+shift,
     "往期异常总数量："+previous+"pcs","当班次异常数量："+n+"pcs"].join("\n");
 }
-window.openHandover=async function(host,tracking=false){
+window.openHandover=async function(host,tracking=false,prior){
   const owner=username;
   const make=(tag,text="")=>Object.assign(document.createElement(tag),{textContent:text});
   const panel=make("section","正在读取本期数据…");
@@ -71,7 +71,7 @@ window.openHandover=async function(host,tracking=false){
   }
   let counts;
   try{counts=await load()}catch{
-    if(current())panel.replaceChildren(make("small","读取失败，请重试。"),button("重试",()=>window.openHandover(host,tracking)));
+    if(current())panel.replaceChildren(make("small","读取失败，请重试。"),button("重试",()=>window.openHandover(host,tracking,prior)));
     return;
   }
   if(!current())return;
@@ -122,6 +122,23 @@ window.openHandover=async function(host,tracking=false){
       picker(select);
       n.textContent=select.value?"当班次异常数量："+counts.get(select.value)+"pcs":counts.size?"选择异常类型后自动带入当班数量":"本期暂无已保存的不良";
     };
+    if(prior){
+      place.value=prior.place;
+      first.value=prior.found;
+      firstShift.value=prior.first.slice(-2);
+      picker(select);
+      const sourceNote=make("small");panel.append(sourceNote);
+      if(counts.has(prior.name)){
+        select.value=prior.name;
+        previous.value=prior.total;
+        sourceNote.textContent="已带入对班播报 · "+prior.day+" · "+prior.name+"。请核对本班数据。";
+      }else{
+        sourceNote.textContent="本期未找到「"+prior.name+"」，未带入往期数量。请核对后重新合算。";
+      }
+      for(const control of [select,place,first,firstShift]){
+        control.addEventListener("change",()=>{previous.value="";sourceNote.textContent="跟踪条件已变更，请重新核对往期数量。"});
+      }
+    }
     select.onchange=shift.onchange=update;
     output=()=>followText(date.textContent,place.value,select.value,first.value,firstShift.value,Number(previous.value),counts.get(select.value));
   }else{

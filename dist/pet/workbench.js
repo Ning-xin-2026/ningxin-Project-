@@ -25,11 +25,11 @@
   const list=node('div','');
   list.id='fishList';
   preview.append(list);
-  const sections=['目检播报汇总','批量异常汇总','交接班汇总','问问大肥鱼'].map((title,i)=>{
+  const sections=['目检播报汇总','批量异常汇总','交接班汇总','问问大肥鱼','往期数量及日期合算'].map((title,i)=>{
     const row=node('div','');
     const button=node('button','查看');
     button.type='button';
-    const content=node(i<3?'section':'p','');
+    const content=node(i===3?'p':'section','');
     content.id='fishInfo'+i;
     content.hidden=true;
     button.setAttribute('aria-controls',content.id);
@@ -54,7 +54,7 @@
       (username==='建军'?'':'已同步 '+rows.length+' 轮 · ')+'本期不良 '+total+' 件\n重点关注 '+high+' 项 · 异常提醒 '+(alerts.length-high)+' 项\n仅汇总本期数据，交接时请核对现场处置进度。'
     ];
   }
-  function expand(index){
+  function expand(index,prior){
     let text='';
     if(index===3){
       if(typeof username!=='undefined' && username==='宁欣' && window.openFishChat){expand(-1);window.openFishChat();return;}
@@ -70,13 +70,17 @@
       button.setAttribute('aria-expanded',String(open));
       content.hidden=!open;
       content.textContent=open?text:'';
+      if(open&&i===4&&window.openPrevious)window.openPrevious(content,value=>{
+        expand(1,value);
+        sections[1].button.scrollIntoView({block:"center"});
+      });
       if(open&&i===0&&window.openInspection&&canWrite())window.openInspection(content);
       if(open&&(i===1||i===2)&&username!=='丁工'&&window.openHandover){
         if(i===1){
           const alerts=node('p',text);
           const host=node('section','');
           content.replaceChildren(alerts,host);
-          window.openHandover(host,true);
+          window.openHandover(host,true,prior);
         }else window.openHandover(content);
       }
     });
