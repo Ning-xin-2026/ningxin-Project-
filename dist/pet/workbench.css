@@ -22,17 +22,26 @@
   #workspaceHeader .brand{font-size:15px}
   #workspaceHeader #backButton,#workspaceHeader #logout{padding-inline:6px;font-size:13px}
 }
+canvas#fishSprite {
+  -webkit-tap-highlight-color:transparent;-webkit-user-select:none;
+  background:transparent;border:0;box-shadow:none;outline:none;
+}
+canvas#fishSprite:focus-visible{outline:2px solid #72e1ff;border-radius:50%}
+canvas#fishSprite:active{outline:none}
 #petPreview{
-  margin:auto;width:min(82vw,350px);border:1px solid #ffffffa6;border-radius:32px;
-  background:linear-gradient(140deg,#ffffff59,#77c8ff25);padding:24px;
-  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  margin:auto;width:min(93vw,510px);max-height:82vh;overflow:auto;
+  padding:18px 20px 10px;border:1px solid #ffffffdc;border-radius:22px;
+  background:linear-gradient(145deg,#ffffffc7,#d4eff7a1);color:#132b40;
+  -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);
+  box-shadow:inset 0 1px 2px white,0 18px 60px #10294940;
 }
-#petPreview::backdrop{background:#071c3266}
-#petPreview button{
-  position:absolute;left:12px;top:12px;width:44px;height:44px;padding:0;
-  background:#16304480;color:white;border:1px solid #fff9;border-radius:50%;font-size:25px;
-}
-#petPreview div{
-  margin:12px auto 0;width:min(100%,55vh);aspect-ratio:208/240;
-  background:url(idle.webp) 0 0 / 600% 500% no-repeat;
-}
+#petPreview::backdrop{background:#0b25394d}
+#petPreview>div{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+#petPreview h2{font-size:21px;margin:0}
+#petPreview button{background:#18354a;color:white;border:0;border-radius:11px;min-height:40px;font-size:14px}
+#petPreview details{border-top:1px solid #ffffffbf}
+#petPreview summary{display:flex;align-items:center;justify-content:space-between;min-height:62px;font-size:17px;font-weight:600;list-style:none;cursor:pointer}
+#petPreview summary::-webkit-details-marker{display:none}
+#petPreview summary::after{content:"";width:8px;height:8px;border:solid #315471;border-width:0 2px 2px 0;transform:rotate(-45deg);margin-right:6px}
+#petPreview details[open] summary::after{transform:rotate(45deg)}
+#petPreview p{margin:0 0 16px;background:#ffffff94;border-radius:12px;padding:12px;font-size:14px;line-height:1.9;white-space:pre-line;color:#18354a}

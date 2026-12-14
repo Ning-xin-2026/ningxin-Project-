@@ -8,7 +8,7 @@ function setup(off=false){
   class Node extends EventTarget{
     style={};dataset={};hidden=true;
     setAttribute(k,v){this[k]=v}
-    append(){}
+    children=[];append(...items){this.children.push(...items)}
     before(n){toggle=n}
     getContext(){return {clearRect(){},drawImage(){}}}
     setPointerCapture(){}
@@ -30,9 +30,9 @@ function setup(off=false){
   const pet=context.window.BluePet;
   const event=(x=0,y=0)=>({pointerId:1,button:0,clientX:x,clientY:y,timeStamp:now,type:"pointerup"});
   const tap=()=>{pet.el.onpointerdown(event());pet.el.onpointerup(event())};
-  return {pet,nodes,toggle,preview,store,doc,observe,tap,event,flush:()=>timer?.(),step:()=>frame?.(now+=16)};
+  return {context,pet,nodes,toggle,preview,store,doc,observe,tap,event,flush:()=>timer?.(),step:()=>frame?.(now+=16)};
 }
-test("单击互动、双击进入独立预览、拖拽抛出后回落",()=>{
+test("单击互动、双击打开助手、拖拽抛出后回落",()=>{
   const {pet,nodes,observe,tap,flush,preview,event,step}=setup();
   assert.equal(pet.el.hidden,true);
   nodes.workspaceHeader.hidden=false;observe();
@@ -60,4 +60,18 @@ test("独立开关、自动暂停与待处理的单击互不干扰",()=>{
   doc.activeElement=null;observe();toggle.onclick();
   nodes.editor.hidden=false;observe();nodes.editor.hidden=true;observe();
   assert.equal(pet.el.hidden,true);assert.deepEqual([...store],[["bluepet.hidden","1"]]);
+});
+test("四栏助手按本期计数，不纳入归档，不发网络请求",()=>{
+  const {context,nodes,observe,tap,preview,pet}=setup();
+  Object.assign(context,{username:"宁欣",sharedRows:new Map([[1,'{"counts":[100]}'],[2,'{"archived":true,"counts":[300]}']]),
+    boardStats:rows=>({total:rows.reduce((n,r)=>n+r.record.counts[0],0),top:[]}),
+    batchAlerts:rows=>[{name:"划伤",count:rows[0].counts[0]}]});
+  nodes.workspaceHeader.hidden=false;observe();tap();tap();
+  assert.equal(pet.el.id,"fishSprite");
+  const items=preview.children.slice(1);
+  assert.deepEqual(items.map(i=>i.children[0].textContent),["目检播报汇总","批量异常汇总","交接班汇总","问问大肥鱼"]);
+  const texts=items.map(i=>i.children[1].textContent);
+  assert.match(texts[0],/100 件/);assert.match(texts[1],/重点关注/);
+  assert.match(texts[2],/1 轮/);assert.match(texts[3],/尚未接入/);
+  assert.match(source("workbench.css"),/-webkit-tap-highlight-color:transparent/);
 });
