@@ -119,6 +119,14 @@ function workbookSheets(records,kind,catalog){
       pages.set(title,rows);
     }
     if(!pages.size)pages.set("条码收集",[header]);
+    // 仅在条码表预留外部模板列，不占用不良项编号。
+    const index20=columns.findIndex(c=>c.id===20);
+    if(index20>=0){
+      header.splice(index20+1,0,"反膜异物");
+      for(const rows of pages.values()){
+        for(const row of rows.slice(1))row.splice(index20+1,0,null);
+      }
+    }
   }
   return [...pages];
 }

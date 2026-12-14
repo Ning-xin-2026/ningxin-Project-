@@ -59,9 +59,10 @@ test("35、36 同时支持三类凹坑九档，新旧条码可保存、导出，
  }
  assert.ok(api.validRound(record,catalog));
  const sheet=api.workbookSheets([record],"codes",catalog)[0][1];
- assert.equal(sheet[4][34],"35-9（负极焊接区凹坑（圆形凹坑 · 轻））");
- assert.equal(sheet[9][35],"36-14（负极焊接区凹坑（弧形凹坑 · 重））");
- assert.match(sheet[10][34],/普通凹坑 · 轻/);
+ const col=id=>sheet[0].findIndex(label=>label.startsWith(id+". "));
+ assert.equal(sheet[4][col(35)],"35-9（负极焊接区凹坑（圆形凹坑 · 轻））");
+ assert.equal(sheet[9][col(36)],"36-14（负极焊接区凹坑（弧形凹坑 · 重））");
+ assert.match(sheet[10][col(35)],/普通凹坑 · 轻/);
  const rings=specs([{record}],24,[]).filter(r=>r.id.startsWith("ringPit"));
  assert.deepEqual(rings.map(r=>r.count),[24,6,6,6,6]);
  assert.deepEqual(rings[0].slices.map(s=>s.name),["点状凹坑","圆形凹坑","弧形凹坑","普通凹坑（历史）"]);
