@@ -6,6 +6,7 @@
     <title>品质管理 · Safe launch不良品数据汇总</title>
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="glass.css?v=notice-scene-3" />
+    <link rel="stylesheet" href="updates.css?v=visible2" />
   </head>
   <body>
     <div class="coastScene" aria-hidden="true">
@@ -37,6 +38,26 @@
       ><a class="homeLink" href="#home">主页</a
       ><button id="logout" type="button"></button>
     </header>
+    <!-- updates-start -->
+    <nav id="releaseNav" aria-label="更新记录">
+      <details>
+        <summary><b>更新记录</b><time datetime="2026-12-14">12.14</time><span>负极焊接区凹坑分三类</span></summary>
+        <ol>
+          <li><time datetime="2026-12-14">12.14</time><div><strong>首页更新栏 · 凹坑三分类</strong><p>顶栏下方可直接查看最近更新，轻点展开历史记录。</p></div></li>
+          <li><time datetime="2026-12-14">12.14</time><div><strong>负极焊接区凹坑分三类</strong><p>点状、圆形、弧形均可选轻中重，汇总盘、条码复制和 Excel 同步更新。顶部可展开更新记录。</p></div></li>
+          <li><time datetime="2026-12-14">12.14</time><div><strong>工作台桌宠</strong><p>单击互动，双击预览，拖动松手可抛出。扫码和录入时自动隐藏，顶栏可关闭。</p></div></li>
+          <li><time datetime="2026-12-13">12.13</time><div><strong>公告背景联动</strong><p>公告随工作台切换海浪、云朵、沙丘。</p></div></li>
+          <li><time datetime="2026-12-13">12.13</time><div><strong>透明玻璃公告</strong><p>缩小字号，保留红橙两档件数提示。</p></div></li>
+          <li><time datetime="2026-12-13">12.13</time><div><strong>公告分组显示</strong><p>异常清单可滚动，底部增加关闭按钮。</p></div></li>
+          <li><time datetime="2026-12-13">12.13</time><div><strong>批量异常提醒</strong><p>本期同一不良项累计达到 50 件或 100 件时，进入工作台可见提醒。</p></div></li>
+          <li><time datetime="2026-12-13">12.13</time><div><strong>条码逐轮全扫</strong><p>蓝膜与壳体分别计数，完成后列出漏扫和多余条码。</p></div></li>
+          <li><time datetime="2026-12-13">12.13</time><div><strong>点状破损位置分布</strong><p>只计算点状破损的上、中、下位置。</p></div></li>
+          <li><time datetime="2026-12-13">12.13</time><div><strong>条码核查相机</strong><p>蓝膜和壳体核查共用横屏扫码框及相机工具。</p></div></li>
+          <li><time datetime="2026-12-13">12.13</time><div><strong>汇总盘图表开关</strong><p>在不良项与图表管理中按本期件数选择显示哪些圆环。</p></div></li>
+        </ol>
+      </details>
+    </nav>
+    <!-- updates-end -->
     <main>
       <!-- 账号与访客入口 -->
       <section id="login" class="loginShell">
@@ -301,8 +322,7 @@
     <script src="js/records.js?v=stable-draft-id"></script>
     <script src="js/end-day.js"></script>
     <script src="js/main.js?v=draft-lease"></script>
-    <script defer src="js/updates.js?v=pit3-1"></script>
-    <link rel="stylesheet" href="updates.css?v=pit3-1" />
+    <script defer src="js/updates.js?v=visible2"></script>
     <!-- pet-start -->
     <link rel="stylesheet" href="pet/workbench.css?v=pet1" />
     <script defer src="pet/pet.js?v=pet1" data-size="104" data-bottom="74" data-paused></script>
