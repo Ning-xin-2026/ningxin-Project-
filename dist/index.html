@@ -6,6 +6,7 @@
     <title>品质管理 · Safe launch不良品数据汇总</title>
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="glass.css?v=notice-scene-3" />
+    <link rel="stylesheet" href="audit-layout.css?v=1" />
     <link rel="stylesheet" href="updates.css?v=visible2" />
   </head>
   <body>
@@ -41,8 +42,9 @@
     <!-- updates-start -->
     <nav id="releaseNav" aria-label="更新记录">
       <details>
-        <summary><b>更新记录</b><time datetime="2026-12-15">12.15</time><span>批量自动填写 · 大肥鱼助手</span></summary>
+        <summary><b>更新记录</b><time datetime="2026-12-15">12.15</time><span>核查统计同屏 · 条码核查</span></summary>
         <ol>
+          <li><time datetime="2026-12-15">12.15</time><div><strong>核查统计同屏</strong><p>蓝膜、壳体复扫时，相机下方直接显示六项统计和剩余差异。</p></div></li>
           <li><time datetime="2026-12-15">12.15</time><div><strong>批量异常自动填写</strong><p>选择地点和异常类型，自动匹配已确认档案，也可切换手动填写。</p></div></li>
           <li><time datetime="2026-12-14">12.14</time><div><strong>批量异常档案</strong><p>第五栏核对并保存对班播报，支持历史追溯和结案。探针划痕归入极柱划痕，极柱残缺单独统计。</p></div></li>
           <li><time datetime="2026-12-14">12.14</time><div><strong>往期数量及日期合算</strong><p>第五栏粘贴对班六行播报，核对后将地点、异常类型、发现日期和合算数量带入批量异常汇总。</p></div></li>
@@ -158,6 +160,10 @@
         <div class="scanPanel">
           <div id="auditPreview"></div>
           <div class="scanTotals"><span id="auditCountLabel">蓝膜已复扫</span><span><strong id="auditCount">0</strong> 件</span></div>
+        <label>系统记录范围
+          <select id="shellAuditScope"><option value="current">本期</option><option value="all">本期和已归档</option></select>
+        </label>
+        <div id="shellAuditStatus" role="status"></div>
           <div id="auditSounds"></div>
           <div class="scanTabs" aria-label="复扫方式">
             <button id="auditAuto" type="button" aria-pressed="true">扫码器录入</button>
@@ -179,10 +185,6 @@
         <p id="auditRounds"></p>
         <p>每件实物扫一次，跨轮重复不加件。蓝膜和壳体分别累计，刷新页面会清空复扫记录，不改原始数据。</p>
         <div class="viewTools"><button id="clearShellScans" type="button">清空本次复扫</button></div>
-        <label>系统记录范围
-          <select id="shellAuditScope"><option value="current">本期</option><option value="all">本期和已归档</option></select>
-        </label>
-        <div id="shellAuditStatus" role="status"></div>
         <div id="shellAuditResults"></div>
       </section>
       <!-- 汇总盘容器，由统计脚本填充 -->
