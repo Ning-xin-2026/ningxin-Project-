@@ -60,6 +60,7 @@ function parsePrevious(s,allowed,now=Date.now()){
       if(!input.value)return;
       try{
         const x=parsePrevious(input.value,allowed);
+        // TODO(batch-autofill) 暂缓。下方日期是临时口径，确认后再调整，保留原始发现日期。
         x.source=x.found;
         if(["绝缘膜破损（点状）","绝缘膜破损（线状）"].includes(x.name)&&x.date>="2026-11-10"&&x.date<="2026-12-31"&&x.source.startsWith("2026-11-"))x.found="2026-11-10";
         const key=owner+"|"+x.key,old=checked.get(key);

@@ -135,6 +135,7 @@ window.openHandover=async function(host,tracking=false,prior){
       firstShift.value=automatic?"":shift.value;
     }
     // 只匹配当前地点、细分类的最新未结案记录。不把本班累计再次计入往期。
+    // TODO(batch-autofill) 暂缓。生成播报不会更新档案，恢复时核对跨班漏报和同班更正，保留手动入口。
     async function lookup(recheck=false){
       const id=++requestId;
       const {date:day,shift:work}=reportShift(Date.now(),shift.value);

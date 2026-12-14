@@ -226,6 +226,7 @@ async function fishChat(request,env){
 
 // batch-ledger-start
 // 单独保存已确认的结构化播报。每次追加，旧版保留，绝不回写轮次。
+// TODO(batch-autofill) 暂缓。仅处理已确认的播报，后续核实来源、结案重开与同班去重，详见 README。
 async function batchJournal(request,env){
   const session=await auth(new Request(request.url,{headers:request.headers}),env,"/api/session");
   const user=session.ok?(await session.json()).name:"";
