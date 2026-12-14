@@ -4,12 +4,12 @@ import {readFileSync} from "node:fs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const seed=read("dist/js/catalog-seed.js");
 const specs=Function("sum",seed.slice(seed.indexOf("const subtypeNames="))+read("dist/js/dashboard.js")+"\nreturn ringSpecs")(ns=>ns.reduce((a,b)=>a+b,0));
-test("十个开关与圆心件数一致，零件数也能设置",()=>{
+test("各项开关与圆心件数一致，零件数也能设置",()=>{
   const counts=Array(36).fill(0);
   counts[5]=3;counts[13]=4;counts[27]=3;counts[34]=2;
   const rows=[{record:{counts,codes:{14:["A"],28:["B","C"],35:["D","E"]},positions:{"code:A":"中"},damageTypes:{"code:A":1,"code:B":4,"code:C":7,"code:D":1,"code:E":4}}}];
-  assert.deepEqual(specs(rows,12,[]).map(x=>x.count),[12,4,1,3,3,1,1,2,1,1]);
-  assert.deepEqual(specs([],0,[]).map(x=>x.count),Array(10).fill(0));
+  assert.deepEqual(specs(rows,12,[]).map(x=>x.count),[12,4,1,3,3,1,1,2,1,0,0,1]);
+  assert.deepEqual(specs([],0,[]).map(x=>x.count),Array(11).fill(0));
 });
 test("只允许宁欣操作，独立保存，旧版本冲突拒绝，逐项恢复",async()=>{
  const api=Function("json","auth",read("worker/catalog.mjs")+"\nreturn catalogApi")((v,status=200)=>Response.json(v,{status}),async r=>Response.json({name:r.headers.get("x-test")==="yes"?"宁欣":"进博"}));
@@ -35,4 +35,36 @@ test("点状分布排除其他形态的位置，未标点状保留在分母",()=
  assert.equal(ring.count,2);
  assert.deepEqual(ring.slices,[{name:"下",count:1},{name:"未标位置",count:1}]);
  }
+});
+
+test("35、36 同时支持三类凹坑九档，新旧条码可保存、导出，汇总件数不变",()=>{
+ const damage=read("dist/js/damage.js");
+ const api=Function(seed+read("worker/excel.mjs")+read("worker/rounds.mjs")+
+   damage.slice(damage.indexOf("function severityGroup"),damage.indexOf("function resetSeverity"))+
+   "\nreturn {severityGroup,workbookSheets,validRound,pitShapes}")();
+ const catalog=Array.from({length:36},(_,n)=>({id:n+1,name:"项目"+(n+1),enabled:true,group:"壳体类"}));
+ const counts=Array(36).fill(0);
+ const record={counts,codes:{},damageTypes:{}};
+ assert.deepEqual(api.pitShapes.filter(s=>!s.legacy).map(s=>s.name),["点状凹坑","圆形凹坑","弧形凹坑"]);
+ for(const id of [35,36]){
+   const codes=record.codes[id]=[];
+   for(const [base,shape] of [[1,"点状"],[9,"圆形"],[12,"弧形"],[4,"普通"]]){
+     for(let i=0;i<3;i++){
+       const code=id+"-"+(base+i);
+       codes.push(code);record.damageTypes["code:"+code]=base+i;
+       assert.equal(api.severityGroup(id,base+i).name,shape+"凹坑");
+     }
+   }
+   counts[id-1]=codes.length;
+ }
+ assert.ok(api.validRound(record,catalog));
+ const sheet=api.workbookSheets([record],"codes",catalog)[0][1];
+ assert.equal(sheet[4][34],"35-9（负极焊接区凹坑（圆形凹坑 · 轻））");
+ assert.equal(sheet[9][35],"36-14（负极焊接区凹坑（弧形凹坑 · 重））");
+ assert.match(sheet[10][34],/普通凹坑 · 轻/);
+ const rings=specs([{record}],24,[]).filter(r=>r.id.startsWith("ringPit"));
+ assert.deepEqual(rings.map(r=>r.count),[24,6,6,6,6]);
+ assert.deepEqual(rings[0].slices.map(s=>s.name),["点状凹坑","圆形凹坑","弧形凹坑","普通凹坑（历史）"]);
+ record.damageTypes["code:35-1"]=15;
+ assert.equal(api.validRound(record,catalog),false);
 });

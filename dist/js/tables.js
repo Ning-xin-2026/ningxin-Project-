@@ -41,14 +41,20 @@ function renderSheet(){
         }
       };
       th.append(copy);
-      for(const subtype of (itemId===28?[subtypes[1],...subtypes.slice(3),subtypes[0]]:subtypes).filter(Boolean)){
+      const pit=itemId===35||itemId===36;
+      const copyTypes=pit ? pitShapes.flatMap(shape=>[
+        shape.name,...shape.types.map(type=>subtypes[type-1])
+      ]) : itemId===28?[subtypes[1],...subtypes.slice(3),subtypes[0]]:subtypes;
+      for(const subtype of copyTypes.filter(Boolean)){
         const suffix="（"+subtype+"）";
-        const suffixes=itemId===28&&subtype===subtypes[1]?[suffix,...subtypes.slice(3,6).map(title=>"（"+title+"）")]:[suffix];
+        const shape=pit&&pitShapes.find(s=>s.name===subtype);
+        const suffixes=shape?shape.types.map(type=>"（"+subtypes[type-1]+"）"):itemId===28&&subtype===subtypes[1]?[suffix,...subtypes.slice(3,6).map(title=>"（"+title+"）")]:[suffix];
         const matching=values.flatMap(value=>{
           const matched=suffixes.find(end=>value.endsWith(end));
           return matched?[value.slice(0,-matched.length)]:[];
         });
-        const caption="复制"+subtype;
+        if(pit&&!matching.length)continue;
+        const caption="复制"+(pit?subtype.replace(/^负极焊接区凹坑（(.+)）$/,"$1"):subtype);
         const button=boardNode("button",caption);
         button.type="button";
         button.disabled=!matching.length;

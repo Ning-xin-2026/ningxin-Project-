@@ -39,7 +39,7 @@ async function readRings(bucket){
   return obj?{hidden:await obj.json(),revision:obj.etag}:{hidden:[],revision:"initial"};
 }
 async function saveRing(bucket,change){
-  const ids="ringTop ringFilmShape ringFilmPosition ringPoleGrade ringEdgeType ringShell28 ringEdgeCrack ringPitForm ringPitPoint ringPitNormal".split(" ");
+  const ids="ringTop ringFilmShape ringFilmPosition ringPoleGrade ringEdgeType ringShell28 ringEdgeCrack ringPitForm ringPitPoint ringPitCircle ringPitArc ringPitNormal".split(" ");
   if(!ids.includes(change.id)||typeof change.visible!=="boolean")return json({},400);
   const {hidden,revision}=await readRings(bucket);
   if(change.revision!==revision)return json({},409);

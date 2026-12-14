@@ -405,12 +405,14 @@ function ringSpecs(reportRows,total,top){
       if(id===35){
         const title="负极焊接区凹坑", total=sum(slices.map(s=>s.count));
         const by=(name,predicate)=>({name,count:sum(slices.filter(s=>predicate(s.name)).map(s=>s.count))});
-        const types=[by("点状凹坑",n=>n.startsWith("点状凹坑")),by("普通凹坑",n=>n.startsWith("普通凹坑")),by("未分类",n=>n==="未分类")];
+        const types=pitShapes.map(({name,legacy})=>by(legacy?"普通凹坑（历史）":name,n=>n.startsWith(name)));
+        types.push(by("未分类",n=>n==="未分类"));
         specs.push(spec(title+" · 类型","按全部负极焊接区凹坑件数计算。","件数（pcs）",types.filter(s=>s.count),total,"ringPitForm"));
-        for(const [shape,key] of [["点状凹坑","Point"],["普通凹坑","Normal"]]){
+        for(const {name:shape,key,legacy} of pitShapes){
           const grades=["轻","中","重","未分类"].map(name=>by(name,n=>n===shape+" · "+(name==="未分类"?"程度未分类":name)));
           const pieces=sum(grades.map(s=>s.count));
-          specs.push(spec(shape+" · 轻中重","按本类凹坑件数计算。","件数（pcs）",grades,pieces,"ringPit"+key));
+          if(legacy&&!pieces)continue;
+          specs.push(spec(shape+(legacy?"（历史）":"")+" · 轻中重","按本类凹坑件数计算。","件数（pcs）",grades,pieces,"ringPit"+key));
         }
         continue;
       }
