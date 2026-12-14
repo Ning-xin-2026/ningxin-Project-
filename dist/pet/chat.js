@@ -20,7 +20,7 @@
     <svg viewBox="0 0 64 52" width="39" fill="#506df7" aria-hidden="true"><path d="M48 23Q38 10 28 7L34 4Q24 2 20 6C-9 7 0 50 28 49Q37 49 42 44L52 45L47 40Q54 31 54 19Q62 17 63 6Q56 6 53 10Q47 7 45 2Q40 13 49 18Z"/><path fill="white" d="M6 19Q18 15 39 43L25 36L26 42Q10 43 6 19M33 21Q39 19 42 28Q37 30 36 25L33 24Z"/></svg>
     <strong>你好，有什么我能帮你的吗？</strong></div></div>
   <div class="fcBottom"><div role="status"></div>
-  <div id="fcQuick" hidden><button>本期不良前五项</button><button>汇总批量异常</button><button>查询条码 </button></div>
+  <div id="fcQuick" hidden><button>今天的所有条码</button><button>今日小项和轮次</button><button>本期不良前五项</button><button>汇总批量异常</button><button>查询条码 </button></div>
   <form id="fcSend"><textarea aria-label="消息" rows="2" maxlength="1200" placeholder="发消息或按住说话"></textarea>
   <div class="fcTools"><button type="button" aria-pressed="true" id="fcThink">${icon('M3 3C-4 10 15 29 21 21S10-3 3 3ZM3 21C10 28 29 9 21 3S-3 14 3 21Z')}深度思考</button>
   <button type="button" aria-pressed="true" id="fcSearch">${icon('M12 2a10 10 0 1 0 .01 0M2 12h20M12 2C5 2 5 22 12 22S19 2 12 2')}智能搜索</button>
@@ -101,6 +101,45 @@
     go.setAttribute('aria-label',input.value.trim()?'发送':'语音输入');
   };
   input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(input.value.trim())q('#fcSend').requestSubmit()}};
+  // 清单直接来自工作台。分批渲染不影响整列复制。
+  function dayList(day){
+    const s=day.summary;
+    const card=document.createElement('section');card.className='fcDay';
+    function add(parent,tag,text){
+      const n=document.createElement(tag);n.textContent=text;parent.append(n);return n;
+    }
+    add(card,'strong',s.日期+' · 北京时间');
+    add(card,'div',s.轮次+' 轮 · '+s.件数+' 件 · 轮内 '+s.轮内条码+' 码 · 缺 '+s.缺码件数+' 码');
+    add(card,'div','今日已保存扫码 '+s.今日扫码记录+' 条 · 去重 '+s.今日去重码+' 码');
+    add(card,'small','含已归档。轮次按保存时间，扫码按扫码时间，旧码缺少时间时按轮次时间。');
+    function group(title,rows,header,copy=false){
+      const block=add(card,'details','');
+      add(block,'summary',title+'（'+rows.length+'）');
+      add(block,'small',header);
+      if(copy&&rows.length){
+        const copyBtn=add(block,'button','复制全部条码');
+        copyBtn.onclick=async()=>{
+          try{await navigator.clipboard.writeText(rows.map(r=>r[0]).join('\\n'));copyBtn.textContent='已复制 '+rows.length+' 条'}
+          catch{copyBtn.textContent='复制失败，请允许剪贴板访问'}
+        };
+      }
+      const container=add(block,'div',''),more=add(block,'button','显示更多');
+      let i=0;
+      more.onclick=()=>{
+        const end=Math.min(i+40,rows.length);
+        for(;i<end;i++)add(container,'div',rows[i].filter(x=>x!=='').join(' · '));
+        more.hidden=i>=rows.length;
+      };
+      block.ontoggle=()=>{if(block.open&&!i)more.onclick()};
+    }
+    const legend='条码 · 小项 · 分类（如有） · 扫码时间 · 轮次时间 · 人员 · 状态';
+    group('今日扫码',day.scans,legend,true);
+    group('不良小项',day.items,'小项 · 件数 · 条码数');
+    group('今日轮次',day.rounds,'时间 · 人员 · 状态 · 件数 · 缺码数 · 明细');
+    group('今日保存轮内条码',day.codes,legend,true);
+    group('重复条码',day.duplicates,'条码 · 次数');
+    log.append(card);log.scrollTop=log.scrollHeight;
+  }
   function message(role,content){
     hello.hidden=true;
     const p=document.createElement('p');p.className=role;p.textContent=content;
@@ -114,10 +153,10 @@
     const c=controller=new AbortController();
     message('user',question);input.value='';input.oninput();say('大肥鱼正在思考…');
     try{
-      const {answer}=await api({question,history:history.slice(-6),search:on('#fcSearch'),think:on('#fcThink')},c.signal);
+      const {answer,day}=await api({question,history:history.slice(-6),search:on('#fcSearch'),think:on('#fcThink')},c.signal);
       if(controller!==c)return;
       history.push({role:'user',content:question},{role:'assistant',content:answer});
-      message('assistant',answer);say('');
+      message('assistant',answer);if(day)dayList(day);say('');
       if(on('#fcSound')&&window.speechSynthesis)window.speechSynthesis.speak(new SpeechSynthesisUtterance(answer));
     }catch(err){if(controller===c){say(err.message);if(!input.value){input.value=question;input.oninput()}}}
     finally{if(controller===c)controller=null}

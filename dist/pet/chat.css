@@ -38,3 +38,9 @@ body:has(#fishChat[open]){overflow:hidden}
 #fishChat #fcQuick{display:flex;gap:6px;overflow:auto;padding:5px}
 #fishChat [hidden]{display:none!important}
 @media(max-width:360px){#fishChat .fcTools{gap:4px}#fishChat .fcTools button[aria-pressed]{padding:0 6px;font-size:12px}}
+#fishChat .fcDay{background:#f5f7fc;padding:14px;border-radius:18px;font-size:14px;line-height:1.8;margin:12px 0}
+#fishChat .fcDay small{display:block;color:#586681;margin:6px 0}
+#fishChat .fcDay details{border-top:1px solid #dce2ef}
+#fishChat .fcDay summary{cursor:pointer;padding:10px 0;font-weight:600}
+#fishChat .fcDay details>div>div{padding:8px 0;overflow-wrap:anywhere;border-bottom:1px solid #dce2ef}
+#fishChat .fcDay button{color:#315acc;font-weight:600}
