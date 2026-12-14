@@ -29,7 +29,7 @@
     const row=node('div','');
     const button=node('button','查看');
     button.type='button';
-    const content=node(i===2?'section':'p','');
+    const content=node(i===1||i===2?'section':'p','');
     content.id='fishInfo'+i;
     content.hidden=true;
     button.setAttribute('aria-controls',content.id);
@@ -70,7 +70,14 @@
       button.setAttribute('aria-expanded',String(open));
       content.hidden=!open;
       content.textContent=open?text:'';
-      if(open&&i===2&&username!=='丁工'&&window.openHandover)window.openHandover(content);
+      if(open&&(i===1||i===2)&&username!=='丁工'&&window.openHandover){
+        if(i===1){
+          const alerts=node('p',text);
+          const host=node('section','');
+          content.replaceChildren(alerts,host);
+          window.openHandover(host,true);
+        }else window.openHandover(content);
+      }
     });
   }
   new MutationObserver(()=>expand(-1)).observe(preview,{attributes:true,attributeFilter:['hidden']});

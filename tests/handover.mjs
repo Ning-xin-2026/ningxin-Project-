@@ -18,3 +18,14 @@ test("累计始终留空，按选择顺序编号，返工独立填写",()=>{
  assert.match(s,/扣边生锈已处理NG：0pcs/);
  assert.match(s,/2.绝缘膜破损（点状）-累计数量 +pcs-当班数量251pcs/);
 });
+const tracking=Function("window",readFileSync("dist/pet/handover.js","utf8")+"\nreturn {reportShift,followText}")({});
+test("北京时间自动识别班次，夜班跨年，重叠时段可手选",()=>{
+ const now=Date.parse("2026-12-31T18:10Z");
+ assert.equal(tracking.reportShift(now).label,"12月31日夜班");
+ assert.equal(tracking.reportShift(Date.parse("2026-12-14T00:10Z")).label,"12月14日白班");
+ assert.equal(tracking.reportShift(Date.parse("2026-12-14T00:10Z"),"夜班").label,"12月13日夜班");
+});
+test("持续跟踪按照模板分行，往期与当班独立",()=>{
+ assert.equal(tracking.followText("12月14日白班","中心库","绝缘膜破损（点状）","2026-11-13","白班",7480,300),
+"❌批量问题持续跟踪❌\n日期：12月14日白班 （中心库）\n异常类型：绝缘膜破损（点状）\n发现批量日期：11月13日白班\n往期异常总数量：7480pcs\n当班次异常数量：300pcs");
+});

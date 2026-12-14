@@ -42,7 +42,21 @@ function handoverText(date,place,work,issues){
     "二、当班批量问题汇总：",issues.length?issues.map(([name,n],i)=>
       (i+1)+"."+name+"-累计数量    pcs-当班数量"+n+"pcs").join("\n"):"无"].join("\n");
 }
-window.openHandover=async function(host){
+// 夜班跨零点时沿用开班日，交接重叠时段可手选班次。
+function reportShift(now,shift){
+  const d=new Date(now+28800000);
+  const hour=d.getUTCHours();
+  shift=shift||(hour>=8&&hour<20?"白班":"夜班");
+  if(shift==="夜班"&&hour<9)d.setUTCDate(d.getUTCDate()-1);
+  return {shift,date:d.toISOString().slice(0,10),label:(d.getUTCMonth()+1)+"月"+d.getUTCDate()+"日"+shift};
+}
+function followText(date,place,name,first,shift,previous,n){
+  const [,m,d]=first.split("-");
+  return ["❌批量问题持续跟踪❌","日期："+date+" （"+place+"）","异常类型："+name,
+    "发现批量日期："+Number(m)+"月"+Number(d)+"日"+shift,
+    "往期异常总数量："+previous+"pcs","当班次异常数量："+n+"pcs"].join("\n");
+}
+window.openHandover=async function(host,tracking=false){
   const owner=username;
   const make=(tag,text="")=>Object.assign(document.createElement(tag),{textContent:text});
   const panel=make("section","正在读取本期数据…");
@@ -57,7 +71,7 @@ window.openHandover=async function(host){
   }
   let counts;
   try{counts=await load()}catch{
-    if(current())panel.replaceChildren(make("small","读取失败，请重试。"),button("重试",()=>window.openHandover(host)));
+    if(current())panel.replaceChildren(make("small","读取失败，请重试。"),button("重试",()=>window.openHandover(host,tracking)));
     return;
   }
   if(!current())return;
@@ -72,68 +86,103 @@ window.openHandover=async function(host){
   const place=make("select");
   for(const p of ["","BBA","中心库"])place.add(new Option(p||"请选择地点",p));
   place.required=true;
-  const date=make("strong",handoverDate(Date.now()));
-  panel.append(date,place,make("h3","一、返工类型汇总"),make("small","当班取本期已保存数据。地点仅用于标题，返工进度请核实后填写。"));
-  const dirt="负极焊接区脏污",rust="扣边生锈";
-  const work=[dirt,rust].map(name=>{
-    const grid=make("div");grid.className="shiftGrid";
-    panel.append(make("b",name),grid);
-    const inputs=["待处理总数","当班总数","已处理 OK","已处理 NG"].map((label,i)=>field(grid,label,qty(i===1?counts.get(name)||0:0)));
-    inputs[1].readOnly=name===dirt;
-    return [name,...inputs];
-  });
-  const hint=make("small"),issues=make("div"),status=make("small"),preview=make("textarea");
-  preview.readOnly=true;preview.rows=14;preview.setAttribute("aria-label","交接班汇总预览");
-  const entries=new Map();
-  function addIssue(){
-    const box=make("div"),select=make("select"),n=make("b");
-    box.className="shiftIssue";select.required=true;
-    select.add(new Option("请选择当班批量不良",""));
-    for(const [name,count] of [...counts].sort((a,b)=>b[1]-a[1]))select.add(new Option(name+" · "+count+"件",name));
-    const show=()=>{n.textContent="当班 "+(counts.get(select.value)||0)+" pcs"};
-    select.onchange=show;show();
-    field(box,"不良名称",select);
-    box.append(n,button("移除",()=>{entries.delete(box);box.remove();invalidate()}));
-    entries.set(box,{select,show});issues.append(box);invalidate();
+  const date=make("strong",tracking?reportShift(Date.now()).label:handoverDate(Date.now()));
+  const status=make("small"),preview=make("textarea"),entries=new Map();
+  const title=tracking?"批量问题持续跟踪":"交接班汇总";
+  panel.append(date,place);
+  function shiftPicker(label,value){
+    const s=make("select");
+    for(const name of ["白班","夜班"])s.add(new Option(name,name));
+    s.value=value;return field(panel,label,s);
   }
-  const copy=button("复制交接班汇总",async()=>{
+  function picker(select){
+    const old=select.value;
+    select.options.length=1;
+    for(const [name,count] of [...counts].sort((a,b)=>b[1]-a[1]))select.add(new Option(name+" · "+count+"件",name));
+    select.value=counts.has(old)?old:"";
+  }
+  function editable(input){
+    input.oninput=()=>{input.dataset.edited="1"};
+    return value=>{if(!input.dataset.edited)input.value=value};
+  }
+  let update,output;
+  if(tracking){
+    const shift=shiftPicker("当班班次",reportShift(Date.now()).shift);
+    const select=make("select");select.required=true;
+    select.add(new Option("请选择异常类型",""));
+    field(panel,"异常类型",select);
+    const first=field(panel,"发现批量日期",Object.assign(make("input"),{type:"date",required:true}));
+    const firstShift=shiftPicker("发现时班次","白班");
+    const previous=field(panel,"往期异常总数量（pcs）",qty(""));
+    const n=make("b");
+    panel.append(n,make("small","当班数量取本期已保存的不良数，地点仅用于标题。"));
+    update=()=>{
+      const info=reportShift(Date.now(),shift.value);
+      date.textContent=info.label;first.max=info.date;
+      picker(select);
+      n.textContent=select.value?"当班次异常数量："+counts.get(select.value)+"pcs":counts.size?"选择异常类型后自动带入当班数量":"本期暂无已保存的不良";
+    };
+    select.onchange=shift.onchange=update;
+    output=()=>followText(date.textContent,place.value,select.value,first.value,firstShift.value,Number(previous.value),counts.get(select.value));
+  }else{
+    panel.append(make("h3","一、返工类型汇总"),make("small","当班取本期已保存数据。手动修改只影响本次交接内容。"));
+    const dirt="负极焊接区脏污",rust="扣边生锈";
+    const work=[dirt,rust].map(name=>{
+      const grid=make("div");grid.className="shiftGrid";
+      panel.append(make("b",name),grid);
+      const inputs=["待处理总数","当班总数","已处理 OK","已处理 NG"].map((label,i)=>field(grid,label,qty(i===1?counts.get(name)||0:0)));
+      return [name,...inputs];
+    });
+    const syncDirt=editable(work[0][2]);
+    const hint=make("small"),issues=make("div");
+    function addIssue(){
+      const box=make("div"),select=make("select"),n=qty();
+      box.className="shiftIssue";select.required=true;
+      select.add(new Option("请选择当班批量不良",""));
+      picker(select);
+      const sync=editable(n);
+      const show=()=>sync(counts.get(select.value)||0);
+      select.onchange=()=>{delete n.dataset.edited;show()};
+      field(box,"不良名称",select);field(box,"当班数量（pcs）",n);
+      box.append(button("移除",()=>{entries.delete(box);box.remove();invalidate()}));
+      entries.set(box,{select,n,show});issues.append(box);invalidate();
+    }
+    panel.append(hint,make("h3","二、当班批量问题汇总"),make("small","选择当班不良，可添加多项，累计数量留空。没有批量问题时移除所有项。"),issues,button("＋ 添加批量问题",addIssue));
+    update=()=>{
+      hint.textContent="盖板/扣边生锈合计 "+(counts.get("盖板/扣边生锈")||0)+" 件，扣边生锈请单独填写。";
+      syncDirt(counts.get(dirt)||0);
+      date.textContent=handoverDate(Date.now());
+      for(const e of entries.values()){picker(e.select);e.show()}
+    };
+    output=()=>handoverText(date.textContent,place.value,work.map(([name,...a])=>[name,...a.map(x=>Number(x.value))]),
+      [...entries.values()].map(({select,n})=>[select.value,Number(n.value)]));
+    if(counts.size)queueMicrotask(()=>{if(current())addIssue()});
+  }
+  preview.readOnly=true;preview.rows=tracking?8:14;preview.setAttribute("aria-label",title+"预览");
+  const copy=button("复制"+title,async()=>{
     try{await navigator.clipboard.writeText(preview.value);status.textContent="已复制，可直接粘贴。"}
     catch{preview.focus();preview.select();status.textContent="请长按选中文本复制。"}
   });
   function invalidate(){preview.hidden=copy.hidden=true;preview.value="";status.textContent=""}
   panel.oninput=panel.onchange=invalidate;
-  function update(){
-    hint.textContent="盖板/扣边生锈合计 "+(counts.get("盖板/扣边生锈")||0)+" 件，扣边生锈请单独填写。";
-    work[0][2].value=counts.get(dirt)||0;
-    date.textContent=handoverDate(Date.now());
-    for(const e of entries.values())e.show();
-  }
-  const generate=button("生成交接班汇总",async()=>{
+  const generate=button("生成"+title,async()=>{
     invalidate();
-    for(const input of panel.querySelectorAll("input,select"))if(!input.reportValidity())return;
-    const names=[...entries.values()].map(e=>e.select.value);
-    if(new Set(names).size!==names.length){status.textContent="请移除重复的不良名称。";return}
+    const valid=()=>[...panel.querySelectorAll("input,select")].every(input=>input.reportValidity());
+    if(!valid())return;
     generate.disabled=true;
     try{
       const latest=await load();
       if(!current())return;
-      if(counts.size!==latest.size||[...latest].some(([k,v])=>counts.get(k)!==v)){
-        counts=latest;
-        for(const {select} of entries.values()){
-          const old=select.value;select.options.length=1;
-          for(const [name,count] of counts)select.add(new Option(name+" · "+count+"件",name));
-          select.value=counts.has(old)?old:"";
-        }
-        update();status.textContent="本期数据已更新，请核对后重新生成。";return;
-      }
-      update();
-      for(const input of panel.querySelectorAll("input,select"))if(!input.reportValidity())return;
-      preview.value=handoverText(date.textContent,place.value,work.map(([name,...a])=>[name,...a.map(x=>Number(x.value))]),
-        [...entries.values()].map(({select})=>[select.value,counts.get(select.value)]));
+      const changed=counts.size!==latest.size||[...latest].some(([k,v])=>counts.get(k)!==v);
+      counts=latest;update();
+      if(changed){status.textContent="本期数据已更新，请核对后重新生成。";return}
+      if(!valid())return;
+      const names=[...entries.values()].map(e=>e.select.value);
+      if(new Set(names).size!==names.length){status.textContent="请移除重复的不良名称。";return}
+      preview.value=output();
       preview.hidden=copy.hidden=false;
     }catch{status.textContent="同步失败，请重试。"}finally{generate.disabled=false}
   });
-  panel.append(hint,make("h3","二、当班批量问题汇总"),make("small","选择当班不良，可添加多项，累计数量留空。没有批量问题时移除所有项。"),issues,
-    button("＋ 添加批量问题",addIssue),generate,status,preview,copy);
-  update();if(counts.size)addIssue();invalidate();
+  panel.append(generate,status,preview,copy);
+  update();invalidate();
 };
