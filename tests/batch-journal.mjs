@@ -1,0 +1,41 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {DatabaseSync} from "node:sqlite";
+import app from "../worker/service.mjs";
+const read=p=>readFileSync("dist/"+p+".js","utf8");
+const {parsePrevious,followText,handoverCounts}=Function("window",[read("js/catalog-seed"),"const catalogItems=seedItems;",read("pet/handover"),read("pet/previous"),"return {parsePrevious,followText,handoverCounts}"].join("\n"))({});
+const probe="极柱划痕探针",chip="极柱残缺",mixed="极柱探针划痕/残缺";
+test("极柱划痕含探针和正常，极柱残缺独立，合并名称不得推断",()=>{
+ const counts=handoverCounts([{counts:[0,0,7,0,0,4],shellTotals:{3:[2,5],6:[1,1,2]}}]);
+ assert.equal(counts.get("极柱划痕"),7);
+ assert.equal(counts.get(probe),2);
+ assert.equal(counts.get(chip),4);
+ const parse=name=>parsePrevious(followText("12月14日白班","中心库",name,"2026-11-09","夜班",10,2),new Set([...counts.keys(),mixed]),Date.parse("2026-12-14T12:00Z"));
+ for(const name of ["极柱探针划痕","极柱划痕（探针）","极柱划痕 探针",probe])assert.equal(parse(name).name,probe);
+ assert.equal(parse(chip).name,chip);
+ assert.throws(()=>parse(mixed),/分开/);
+});
+test("档案隔离、并发版本、锁定、累计回退和结案",async()=>{
+ const db=new DatabaseSync(":memory:");
+ const env={ROUND_SESSION_SECRET:crypto.randomUUID(),ROUND_ADMIN_PASSWORD:"test",ROUND_EDITOR_J_PASSWORD:"test",DB:{prepare(sql){
+   const stmt=db.prepare(sql);
+   const build=args=>({bind:(...v)=>build(v),all:()=>({results:stmt.all(...args)}),run:()=>({meta:stmt.run(...args)})});return build([]);
+ }}};
+ const send=(token,data,path="/api/batch-journal")=>app.fetch(new Request("https://test.invalid"+path,{method:data?"POST":"GET",body:JSON.stringify(data),headers:{"content-type":"application/json","oai-authenticated-user-id":"user",Authorization:"Bearer "+token}}),env);
+ const login=async name=>(await (await send("",{name,password:"test"},"/api/login")).json()).token;
+ assert.equal((await send(await login("进博"))).status,403);
+ const t=await login("宁欣"),row={name:probe,place:"中心库",date:"2026-12-14",found:"2026-11-09",source:"2026-11-09",first:"白班",shift:"白班",a:10,b:2,version:0};
+ const post=async o=>(await send(t,{...row,...o})).status;
+ assert.equal(await post({name:mixed}),400);
+ assert.deepEqual((await Promise.all([post({}),post({})])).sort(),[200,409]);
+ assert.equal(await post({version:1}),409);
+ assert.equal(await post({version:1,found:"2026-11-08",correct:true}),409);
+ assert.equal(await post({version:1,b:1}),409);
+ assert.equal(await post({version:1,b:1,correct:true}),200);
+ assert.equal(await post({version:2,name:chip}),200);
+ assert.equal(await post({version:3,close:2}),200);
+ assert.equal(await post({version:4}),409);
+ assert.deepEqual((await (await send(t)).json()).map(r=>r.total),[11,12,11,12]);
+ db.close();
+});

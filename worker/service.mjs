@@ -30,6 +30,7 @@ async function auth(request,env,path) {
 }
 export default {async fetch(request,env){
   const path=new URL(request.url).pathname;
+  if(path==="/api/batch-journal")return batchJournal(request,env);
   if(path==="/api/fish-chat")return fishChat(request,env);
   // 只读角色的数据范围在服务端确认，网页隐藏入口只是界面行为。
   const sessionToken=request.headers.get("Authorization");
@@ -221,4 +222,47 @@ async function fishChat(request,env){
     return ok?json({ready:true}):json({error:"配置冲突，请重试。"},409);
   }catch{return json({error:"连接或查询失败，请稍后重试。"},503)}
   finally{fishBusy=false}
+}
+
+// batch-ledger-start
+// 单独保存已确认的结构化播报。每次追加，旧版保留，绝不回写轮次。
+async function batchJournal(request,env){
+  const session=await auth(new Request(request.url,{headers:request.headers}),env,"/api/session");
+  if(!session.ok||(await session.json()).name!=="宁欣")return json({error:"仅宁欣可用"},403);
+  const db=env.DB;
+  await db.prepare("CREATE TABLE IF NOT EXISTS batch_journal(seq INTEGER PRIMARY KEY AUTOINCREMENT, entry TEXT NOT NULL)").run();
+  const records=(await db.prepare("SELECT seq,entry FROM batch_journal ORDER BY seq DESC").all()).results.map(r=>({...JSON.parse(r.entry),seq:r.seq}));
+  if(request.method==="GET")return json(records);
+  if(request.method!=="POST")return json({},405);
+  const data=await request.json().catch(()=>null);
+  const error=(msg,status=400)=>json({error:msg},status);
+  const version=records[0]?.seq||0;
+  if(data?.version!==version)return error("档案已更新，请重新核对。",409);
+  let entry;
+  if(data.close){
+    const old=records.find(r=>r.seq===data.close);
+    if(!old||old.closed||records.some(r=>r.seq>old.seq&&r.id===old.id))return error("请刷新档案后结案。",409);
+    entry={...old,closed:true};
+  }else{
+    const {name,place,date,shift,source,found,first,a,b}=data;
+    const valid=d=>typeof d==="string"&&/^20\d\d-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().startsWith(d);
+    if(typeof name!=="string"||!name.trim()||name.length>80||/[\r\n]/.test(name)||
+      (name.includes("极柱")&&((name.includes("残缺")&&/探针|划痕/.test(name))||(name.includes("探针")&&name!=="极柱划痕探针")))||
+      !["中心库","BBA"].includes(place)||![date,found,source].every(valid)||found>date||source>date||
+      ![first,shift].every(v=>["白班","夜班"].includes(v))||
+      ([source,found].includes(date)&&first==="夜班"&&shift==="白班")||
+      ![a,b,a+b].every(n=>Number.isSafeInteger(n)&&n>=0))return error("请核对类型、日期与数量，探针划痕和残缺须分开。");
+    const old=records.find(r=>r.name===name&&r.place===place);
+    const current=old&&!old.closed?old:null;
+    const order=r=>r.date+(r.shift==="白班"?0:1);
+    if(current&&(current.found!==found||current.first!==first))return error("发现日期及班次已锁定，请核对原批次。",409);
+    if(old&&(order(data)<order(old)||(old.closed&&order(data)===order(old))))return error("该播报早于最新记录或已结案。",409);
+    if(current&&order(data)===order(old)&&a===old.a&&b===old.b)return error("此播报已保存。",409);
+    if(current&&(order(data)===order(old)||a!==old.total)&&data.correct!==true)return error("同班更正或往期数量不连续，请再次确认。",409);
+    entry={id:current?.id||crypto.randomUUID(),name,place,date,shift,source,found,first,a,b,total:a+b,closed:false};
+  }
+  entry.at=new Date().toISOString();
+  // 比较版本与写入在同一个 SQL 语句内完成，防止两台设备同时覆盖。
+  const result=await db.prepare("INSERT INTO batch_journal(entry) SELECT ? WHERE (SELECT COALESCE(MAX(seq),0) FROM batch_journal)=?").bind(JSON.stringify(entry),version).run();
+  return result.meta.changes===1?json({ok:true}):error("档案已更新，请重新核对。",409);
 }
