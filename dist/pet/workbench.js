@@ -29,7 +29,7 @@
     const row=node('div','');
     const button=node('button','查看');
     button.type='button';
-    const content=node(i===1||i===2?'section':'p','');
+    const content=node(i<3?'section':'p','');
     content.id='fishInfo'+i;
     content.hidden=true;
     button.setAttribute('aria-controls',content.id);
@@ -70,6 +70,7 @@
       button.setAttribute('aria-expanded',String(open));
       content.hidden=!open;
       content.textContent=open?text:'';
+      if(open&&i===0&&window.openInspection&&canWrite())window.openInspection(content);
       if(open&&(i===1||i===2)&&username!=='丁工'&&window.openHandover){
         if(i===1){
           const alerts=node('p',text);

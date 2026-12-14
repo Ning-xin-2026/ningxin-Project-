@@ -1,0 +1,14 @@
+#fish .inspectPanel{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:14px 10px;background:#fffcff91;border:1px solid #ffffffbd;border-radius:18px;font-size:14px;color:#15283f}
+#fish .inspectLine{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#fish .inspectPanel :is(button,select){font:inherit;min-width:0;max-width:100%;min-height:42px;white-space:normal;overflow-wrap:anywhere;color:inherit;background:#ffffffdc;border:0;border-radius:12px;padding:6px}
+#fish .inspectPanel select{font-size:16px;width:100%}
+#fish .inspectPanel .inspectLine select{flex:1;width:auto}
+#fish .inspectPanel button[aria-pressed]{flex:1 1 27%;align-self:stretch;font-size:13px;padding:8px 3px}
+#fish .inspectPanel button :is(b,span,strong){display:block}
+#fish .inspectPanel button span{margin:4px 0}
+#fish .inspectPanel button strong{font-size:17px}
+#fish .inspectPanel :is(button[aria-pressed=true],.inspectCopy){color:white;background:#183953}
+#fish .inspectPanel .inspectCopy{font-weight:600;min-height:46px}
+#fish .inspectPanel small{font-size:12px;margin:0}
+#fish .inspectPanel article{background:#fffffff0;border-radius:14px;padding:12px}
+#fish .inspectPanel pre{user-select:all;-webkit-user-select:all;font:clamp(12px,3.5vw,15px)/1.65 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px solid #bcc9d6;padding-top:8px;margin:8px 0 0}
