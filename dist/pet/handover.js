@@ -105,41 +105,108 @@ window.openHandover=async function(host,tracking=false,prior){
     input.oninput=()=>{input.dataset.edited="1"};
     return value=>{if(!input.dataset.edited)input.value=value};
   }
-  let update,output;
+  let update,output,verify,revision=0;
   if(tracking){
     const shift=shiftPicker("当班班次",reportShift(Date.now()).shift);
     const select=make("select");select.required=true;
     select.add(new Option("请选择异常类型",""));
     field(panel,"异常类型",select);
+    const modes=make("div"),note=make("small");
+    modes.className="shiftGrid";
+    note.setAttribute("role","status");
+    const auto=button("自动",()=>switchMode(true)),manual=button("手动",()=>switchMode(false));
+    modes.append(auto,manual);
+    const available=["宁欣","进博","大茹","一亮"].includes(owner);
+    if(available)panel.append(make("b","批量日期与往期数量"),modes,note);
     const first=field(panel,"发现批量日期",Object.assign(make("input"),{type:"date",required:true}));
     const firstShift=shiftPicker("发现时班次","白班");
     const previous=field(panel,"往期异常总数量（pcs）",qty(""));
     const n=make("b");
-    panel.append(n,make("small","当班数量取本期已保存的不良数，地点仅用于标题。"));
+    panel.append(n,make("small","当班数量取本期已保存的不良数，按地点匹配往期档案。"));
     update=()=>{
       const info=reportShift(Date.now(),shift.value);
       date.textContent=info.label;first.max=info.date;
       picker(select);
       n.textContent=select.value?"当班次异常数量："+counts.get(select.value)+"pcs":counts.size?"选择异常类型后自动带入当班数量":"本期暂无已保存的不良";
     };
-    if(prior){
-      place.value=prior.place;
-      first.value=prior.found;
-      firstShift.value=prior.first.slice(-2);
-      picker(select);
-      const sourceNote=make("small");panel.append(sourceNote);
-      if(counts.has(prior.name)){
-        select.value=prior.name;
-        previous.value=prior.total;
-        sourceNote.textContent="已带入对班播报 · "+prior.day+" · "+prior.name+"。请核对本班数据。";
-      }else{
-        sourceNote.textContent="本期未找到「"+prior.name+"」，未带入往期数量。请核对后重新合算。";
-      }
-      for(const control of [select,place,first,firstShift]){
-        control.addEventListener("change",()=>{previous.value="";sourceNote.textContent="跟踪条件已变更，请重新核对往期数量。"});
+    let automatic=false,requestId=0,matched=null;
+    function clearFields(){
+      first.value=previous.value="";
+      firstShift.value=automatic?"":shift.value;
+    }
+    // 只匹配当前地点、细分类的最新未结案记录。不把本班累计再次计入往期。
+    async function lookup(recheck=false){
+      const id=++requestId;
+      const {date:day,shift:work}=reportShift(Date.now(),shift.value);
+      const old=matched;
+      matched=null;
+      clearFields();
+      if(!place.value||!select.value){note.textContent="请选择地点和异常类型。";return false}
+      note.textContent="正在核对档案…";
+      try{
+        const query=new URLSearchParams({place:place.value,name:select.value});
+        const res=await fetch("/api/batch-journal?"+query,{cache:"no-store",headers:{Authorization:"Bearer "+sessionStorage.getItem(tokenKey)}});
+        if(!res.ok)throw Error();
+        const r=await res.json();
+        if(!current()||id!==requestId)return false;
+        if(!r||!r.found){note.textContent="没有匹配的在跟档案，请切换手动填写。";return false}
+        if(r.date>day||(r.date===day&&r.shift==="夜班"&&work==="白班")){
+          note.textContent="档案晚于所选班次，请核对班次或手动填写。";return false;
+        }
+        const same=r.date===day&&r.shift===work;
+        first.value=r.found;firstShift.value=r.first;
+        previous.value=same?r.a:r.total;
+        matched=r.seq;
+        note.textContent="来源："+r.date+r.shift+(same?" · 已扣除本班新增":" · 上次累计，请核对");
+        if(recheck&&old!==matched){note.textContent+="。档案有更新，请核对后重新生成。";return false}
+        return true;
+      }catch{
+        if(id===requestId)note.textContent="读取档案失败，请点自动重试或切换手动。";
+        return false;
       }
     }
-    select.onchange=shift.onchange=update;
+    function switchMode(on){
+      ++requestId;if(preview.isConnected)invalidate();
+      automatic=on;
+      for(const b of [auto,manual]){
+        const active=(b===auto)===on;
+        b.setAttribute("aria-pressed",String(active));
+        b.style.background=active?"#19354b":"#fff";
+        b.style.color=active?"white":"#19354b";
+      }
+      first.disabled=firstShift.disabled=previous.disabled=on;
+      if(on)lookup();
+      else{
+        if(!firstShift.value)firstShift.value=shift.value;
+        note.textContent="可直接修改日期、班次和往期数量，仅用于本次播报。";
+      }
+    }
+    function conditionsChanged(){
+      update();
+      if(automatic)lookup();
+      else{clearFields();note.textContent="条件已变更，请重新填写往期数据。"}
+    }
+    select.onchange=place.onchange=shift.onchange=conditionsChanged;
+    verify=async()=>{
+      if(automatic&&!await lookup(true))return false;
+      if(!first.value||!firstShift.value||previous.value===""||!Number.isSafeInteger(Number(previous.value))||
+          first.value>first.max||(first.value===first.max&&firstShift.value==="夜班"&&shift.value==="白班")){
+        status.textContent="请核对发现日期、班次及往期数量。";return false;
+      }
+      return true;
+    };
+    if(prior){
+      place.value=prior.place;
+      picker(select);
+      if(counts.has(prior.name)){
+        select.value=prior.name;first.value=prior.found;
+        firstShift.value=prior.first.slice(-2);previous.value=prior.total;
+        note.textContent="已带入对班播报 · "+prior.day+"，可手动核对修改。";
+      }else note.textContent="本期未找到「"+prior.name+"」，未带入往期数量。";
+    }
+    const priorHint=note.textContent;
+    switchMode(available&&!prior);
+    if(prior)note.textContent=priorHint;
     output=()=>followText(date.textContent,place.value,select.value,first.value,firstShift.value,Number(previous.value),counts.get(select.value));
   }else{
     panel.append(make("h3","一、返工类型汇总"),make("small","当班取本期已保存数据。手动修改只影响本次交接内容。"));
@@ -180,20 +247,22 @@ window.openHandover=async function(host,tracking=false,prior){
     try{await navigator.clipboard.writeText(preview.value);status.textContent="已复制，可直接粘贴。"}
     catch{preview.focus();preview.select();status.textContent="请长按选中文本复制。"}
   });
-  function invalidate(){preview.hidden=copy.hidden=true;preview.value="";status.textContent=""}
+  function invalidate(){revision++;preview.hidden=copy.hidden=true;preview.value="";status.textContent=""}
   panel.oninput=panel.onchange=invalidate;
   const generate=button("生成"+title,async()=>{
     invalidate();
     const valid=()=>[...panel.querySelectorAll("input,select")].every(input=>input.reportValidity());
     if(!valid())return;
+    const stamp=revision;
     generate.disabled=true;
     try{
       const latest=await load();
-      if(!current())return;
+      if(!current()||stamp!==revision)return;
       const changed=counts.size!==latest.size||[...latest].some(([k,v])=>counts.get(k)!==v);
       counts=latest;update();
       if(changed){status.textContent="本期数据已更新，请核对后重新生成。";return}
       if(!valid())return;
+      if(verify&&(!await verify()||stamp!==revision||!current()))return;
       const names=[...entries.values()].map(e=>e.select.value);
       if(new Set(names).size!==names.length){status.textContent="请移除重复的不良名称。";return}
       preview.value=output();

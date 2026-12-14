@@ -228,10 +228,20 @@ async function fishChat(request,env){
 // 单独保存已确认的结构化播报。每次追加，旧版保留，绝不回写轮次。
 async function batchJournal(request,env){
   const session=await auth(new Request(request.url,{headers:request.headers}),env,"/api/session");
-  if(!session.ok||(await session.json()).name!=="宁欣")return json({error:"仅宁欣可用"},403);
+  const user=session.ok?(await session.json()).name:"";
+  const query=new URL(request.url).searchParams;
+  const lookup=request.method==="GET"&&query.has("place")&&query.has("name");
+  if(user!=="宁欣"&&!(lookup&&["进博","大茹","一亮"].includes(user)))return json({error:"无档案权限"},403);
   const db=env.DB;
   await db.prepare("CREATE TABLE IF NOT EXISTS batch_journal(seq INTEGER PRIMARY KEY AUTOINCREMENT, entry TEXT NOT NULL)").run();
   const records=(await db.prepare("SELECT seq,entry FROM batch_journal ORDER BY seq DESC").all()).results.map(r=>({...JSON.parse(r.entry),seq:r.seq}));
+  // 录入账号只返回所选异常的在跟数据，不开放历史、修改或结案。
+  if(lookup){
+    const r=records.find(x=>x.place===query.get("place")&&x.name===query.get("name"));
+    if(!r||r.closed)return json(null);
+    const {seq,date,shift,found,first,a,total}=r;
+    return json({seq,date,shift,found,first,a,total});
+  }
   if(request.method==="GET")return json(records);
   if(request.method!=="POST")return json({},405);
   const data=await request.json().catch(()=>null);

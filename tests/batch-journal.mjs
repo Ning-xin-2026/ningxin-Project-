@@ -34,7 +34,15 @@ test("档案隔离、并发版本、锁定、累计回退和结案",async()=>{
  assert.equal(await post({version:1,b:1}),409);
  assert.equal(await post({version:1,b:1,correct:true}),200);
  assert.equal(await post({version:2,name:chip}),200);
+ const editor=await login("进博");
+ const lookup=()=>send(editor,undefined,"/api/batch-journal?"+new URLSearchParams({name:probe,place:row.place}));
+ const result=await (await lookup()).json();
+ assert.equal(result.total,11);
+ assert.equal(result.a,10);
+ assert.equal(result.id,undefined);
+ assert.equal((await send(editor,row)).status,403);
  assert.equal(await post({version:3,close:2}),200);
+ assert.equal(await (await lookup()).json(),null);
  assert.equal(await post({version:4}),409);
  assert.deepEqual((await (await send(t)).json()).map(r=>r.total),[11,12,11,12]);
  db.close();
