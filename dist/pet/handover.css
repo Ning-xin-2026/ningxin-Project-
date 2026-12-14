@@ -1,0 +1,10 @@
+#fish .shiftReport{background:#ffffffc4;border-radius:18px;padding:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;color:#152d40}
+#fish .shiftReport h3{font-size:17px;margin:8px 0 0;border-top:1px solid #17324a25;padding-top:14px}
+#fish .shiftReport label{display:grid;gap:5px;min-width:0;font-size:13px;font-weight:600}
+#fish .shiftReport :is(input,select,textarea){box-sizing:border-box;width:100%;min-width:0;min-height:44px;color:#10283a;background:white;font:16px/1.5 system-ui;border:1px solid #18375028;border-radius:10px;padding:8px}
+#fish .shiftReport input:read-only{background:#e6f4ff}
+#fish .shiftGrid,#fish .shiftIssue{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:10px}
+#fish .shiftIssue{border-bottom:1px solid #19364a22;padding:12px 0}
+#fish .shiftIssue label{grid-column:1/-1}
+#fish .shiftIssue button{background:white;color:#ac3647}
+#fish .shiftReport [hidden]{display:none}
