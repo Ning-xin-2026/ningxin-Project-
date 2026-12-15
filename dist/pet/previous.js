@@ -61,13 +61,21 @@ function pairReports(text,allowed,now=Date.now()){
   const [, ,total,current]=matches[0];
   if(![total,current].every(s=>Number.isSafeInteger(Number(s))))throw Error("数量超出范围。");
   const shift=s=>s.replace(/^0/,"").replace("月0","月");
-  if(shift(date[1])!==shift(head[1]))throw Error("两份播报的日期或班次不同，请核对同班次原文。");
+  // 跟踪可以来自本班，交接可以来自上一班。累计始终归交接班，不能再加跟踪里的当班数。
+  const crossShift=shift(date[1])!==shift(head[1]);
   // 复用档案原有的期初、当班两列。传给下一班的数始终直接取交接班累计。
   if(Number(current)>Number(total))throw Error("交接班当班数量超过累计，请核对。");
   const x=parsePrevious(["❌批量问题持续跟踪❌","日期："+head[1]+" （"+head[2]+"）","异常类型："+name,
     "发现批量日期："+found[1],"往期异常总数量："+(Number(total)-Number(current))+"pcs","当班次异常数量："+current+"pcs"].join("\n"),allowed,now);
   x.total=Number(total);
   x.source=x.found;
+  x.trackingDay=date[1];
+  x.crossShift=crossShift;
+  if(crossShift){
+    const tracking=parsePrevious(["❌批量问题持续跟踪❌","日期："+date[1]+" （"+date[2]+"）","异常类型："+name,
+      "发现批量日期："+found[1],"往期异常总数量：0pcs","当班次异常数量：0pcs"].join("\n"),allowed,now);
+    if(tracking.found!==x.found)throw Error("发现日期在两份播报中推算的年份不同，请核实批次。");
+  }
   return x;
 }
 // 同一页面只保留核对过的数字，不持久化群消息。重复带入始终覆盖输入框，不追加。
@@ -101,7 +109,9 @@ function pairReports(text,allowed,now=Date.now()){
       box.style.cssText="user-select:text;-webkit-user-select:text;-webkit-touch-callout:default";
     }
     info.style.whiteSpace="pre-line";hint.setAttribute("role","status");
+    let resetProgress=()=>{};
     function check(){
+      resetProgress();
       info.textContent=math.textContent=hint.textContent="";
       confirm.hidden=true;
       if(!rawText().trim())return;
@@ -109,6 +119,7 @@ function pairReports(text,allowed,now=Date.now()){
         const x=pairReports(rawText(),allowed);
         const key=owner+"|"+x.key,old=checked.get(key);
         info.textContent=x.name+" · "+x.place+"\n对班播报　"+x.date+" "+x.day.slice(-2)+"\n发现日期　"+x.found+" "+x.first.slice(-2);
+        if(x.crossShift)info.textContent+="\n跨班核对 · 持续跟踪 "+x.trackingDay+" 仅取发现日期和班次";
         if(x.name==="极柱划痕探针")info.textContent+="\n第 3 项 · 极柱划痕，仅取探针数量";
         if(x.name==="极柱残缺")info.textContent+="\n第 6 项 · 极柱残缺";
         math.textContent="往期数量　"+x.total+" pcs（交接班累计，直接带入）";
@@ -144,27 +155,41 @@ function pairReports(text,allowed,now=Date.now()){
       node("b","交接班汇总 · 取累计数量"),input,controls(input),
       node("b","持续跟踪 · 取发现日期和班次"),second,controls(second),info,math,hint,confirm);
     if(owner==="宁欣"){
-      const list=node("div"),status=node("small");
+      const list=node("div"),status=node("small"),bar=node("progress");
+      bar.max=4;bar.value=0;bar.setAttribute("aria-label","档案保存进度");
+      bar.style.cssText="width:100%;height:12px;accent-color:#187967";
+      function stage(step,text){
+        bar.value=step;status.textContent=step+" / 4 · "+text;
+      }
+      resetProgress=()=>stage(0,"等待核对两份播报");
       status.setAttribute("role","status");
       list.style.whiteSpace="pre-line";
       const active=()=>owner===username&&host.contains(panel);
       async function api(body){
         if(!active())throw Error("请重新进入。");
-        const res=await fetch("/api/batch-journal",{method:body?"POST":"GET",cache:"no-store",
+        const controller=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),15000);
+        try{
+        const res=await fetch("/api/batch-journal",{signal:controller.signal,method:body?"POST":"GET",cache:"no-store",
           headers:{Authorization:"Bearer "+sessionStorage.getItem(tokenKey),"Content-Type":"application/json"},
           body:body&&JSON.stringify(body)});
         const data=await res.json();
         if(!res.ok)throw Error(data.error||"读取失败，请重新登录。");
         return data;
+        }finally{clearTimeout(timer)}
       }
       function action(label,fn){
         const b=button(label,async()=>{
-          b.disabled=true;status.textContent="";
+          b.disabled=true;
           try{await fn()}catch(e){status.textContent=e.message}finally{b.disabled=false}
         });return b;
       }
       async function refresh(){
-        const rows=await api(),seen=new Set();
+        const rows=await api();
+        showRows(rows);
+      }
+      function showRows(rows){
+        const seen=new Set();
         list.replaceChildren();
         if(!rows.length)list.textContent="暂无已确认播报";
         for(const r of rows){
@@ -181,23 +206,49 @@ function pairReports(text,allowed,now=Date.now()){
         }
       }
       const save=action("核对并保存档案",async()=>{
-        const v=check();if(!v)return;
-        const before=rawText(),rows=await api(),x=v.x;
-        if(before!==rawText()||!active())return;
+        const v=check();
+        if(!v){stage(0,hint.textContent||"请先粘贴两份播报。");return}
+        const x=v.x;
+        const controls=[...panel.querySelectorAll("button,textarea")].filter(b=>b!==save&&!b.disabled);
+        controls.forEach(b=>b.disabled=true);
+        let sending=false;
+        try{
+        stage(1,"原文已核对，正在读取档案…");
+        const rows=await api();
+        if(!active())return;
         const old=rows.find(r=>r.name===x.name&&r.place===x.place);
         const first=x.first.slice(-2),shift=x.day.slice(-2);
-        let warning="";
+        let warning=x.crossShift?"跨班核对：交接班 "+x.day+" 取累计，持续跟踪 "+x.trackingDay+" 取发现日期。":"";
+        const matches=r=>r&&!r.closed&&r.name===x.name&&r.place===x.place&&r.date===x.date&&r.shift===shift&&r.found===x.found&&r.first===first&&r.total===x.total&&r.a===x.a&&r.b===x.b;
+        if(matches(old)){showRows(rows);stage(4,"已核实相同档案，无需重复保存。");return}
         if(old&&!old.closed){
           if(old.found!==x.found||old.first!==first)throw Error("发现批次锁定为 "+old.found+old.first+"，请核对。新批次请先核实旧批次已结案。");
-          if(old.date===x.date&&old.shift===shift)warning="同班次更正。";
+          if(old.date===x.date&&old.shift===shift)warning+="同班次更正。";
           if(old.total!==x.a)warning+="往期与上次累计 "+old.total+" pcs 不一致。";
           if(x.total<old.total)warning+="累计数量下降！";
         }
-        if(!window.confirm(warning+"\n"+x.place+" · "+x.name+"\n发现 "+x.found+first+"\n播报 "+x.date+shift+"，累计 "+x.total+" pcs。确认保存？"))return;
+        stage(2,"档案已核对，等待确认。");
+        if(!window.confirm(warning+"\n"+x.place+" · "+x.name+"\n发现 "+x.found+first+"\n播报 "+x.date+shift+"，累计 "+x.total+" pcs。确认保存？")){
+          stage(2,"已取消，未保存。");return;
+        }
+        sending=true;
+        stage(2,"已确认，正在保存…");
         await api({version:rows[0]?.seq||0,name:x.name,place:x.place,date:x.date,shift,source:x.source,found:x.found,first,a:x.a,b:x.b,correct:!!warning});
-        status.textContent="档案已保存。";await refresh();
+        stage(3,"服务器已接收，正在回读核对…");
+        const latest=await api();
+        if(!active())return;
+        showRows(latest);
+        if(!matches(latest.find(r=>r.name===x.name&&r.place===x.place))){
+          stage(3,"回读结果与本次内容不一致，请查看档案。");return;
+        }
+        stage(4,"已保存并核实 · "+x.name+" "+x.total+" pcs");
+        }catch(e){
+          const msg=e.name==="AbortError"?"请求超时":e.message;
+          stage(bar.value,msg+(sending?"。请刷新档案确认保存结果。":"。未保存。"));
+        }finally{controls.forEach(b=>b.disabled=false)}
+
       });
-      panel.append(node("b","批量异常档案"),node("small","仅确认保存时提交播报字段，保留更正历史，不修改条码和轮次。"),save,action("查看 / 刷新档案",refresh),status,list);
+      panel.append(node("b","批量异常档案"),node("small","仅确认保存时提交播报字段，保留更正历史，不修改条码和轮次。"),save,bar,status,action("查看 / 刷新档案",refresh),list);
     }
     host.replaceChildren(panel);
     input.oninput=second.oninput=check;check();

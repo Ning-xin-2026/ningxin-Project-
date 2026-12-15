@@ -50,6 +50,20 @@ test("整段企微原文任意顺序，取交接班累计和跟踪发现日期",
    assert.ok(!JSON.stringify(x).includes("TEST001"));
  }
 });
-test("缺失、重名、不同地点和班次不能混填",()=>{
- for(const s of [hand,track,hand+"\n"+track.replace("中心库","BBA"),hand+"\n"+track.replace("夜班","白班"),hand+"\n"+track.replace(name,"极柱划痕"),hand.replace("极柱残缺",name)+"\n"+track])assert.throws(()=>parsePair(s));
+test("缺失、重名、不同地点和类型不能混填",()=>{
+ for(const s of [hand,track,hand+"\n"+track.replace("中心库","BBA"),hand+"\n"+track.replace(name,"极柱划痕"),hand.replace("极柱残缺",name)+"\n"+track])assert.throws(()=>parsePair(s));
+});
+
+test("跨日跨班按交接班保存累计，跟踪只提供发现时间",()=>{
+ const next=track.replace("12月14日夜班","12月15日白班").split("当班次异常数量")[0];
+ for(const other of [next,track.replace("夜班","白班")]){
+   const x=parsePair(hand+"\n"+other);
+   assert.equal(x.crossShift,true);
+   assert.equal(x.total,4521);
+   assert.equal(x.day,"12月14日夜班");
+   assert.equal(x.found,"2026-11-13");
+   assert.equal(x.first,"11月13日白班");
+ }
+ assert.throws(()=>parsePair(hand+"\n"+next.replace("中心库","BBA")));
+ assert.throws(()=>parsePair(hand+"\n"+next.replace("12月15日","2月30日")));
 });
