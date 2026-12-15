@@ -8,6 +8,17 @@
     <link rel="stylesheet" href="glass.css?v=notice-scene-3" />
     <link rel="stylesheet" href="audit-layout.css?v=1" />
     <link rel="stylesheet" href="updates.css?v=visible2" />
+    <style>
+      #saveDialog #saveGroups{max-height:30vh}
+      #overkillFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0 6px}
+      #overkillFields label{font-size:14px;font-weight:650;color:#17354a}
+      #overkillFields input{display:block;box-sizing:border-box;width:100%;min-width:0;font-size:16px;border:1px solid #a7b4c0;border-radius:10px;padding:10px;margin-top:5px;background:white;color:#10283a}
+      #overkillFields + small{display:block;margin-bottom:12px;color:#475967}
+      #board .overkillTotals{margin-top:16px;padding:14px 18px;background:#edf8ffdf;color:#112c41;text-shadow:none}
+      .overkillTotals div{display:flex;justify-content:space-between;align-items:center;padding:10px 0}
+      .overkillTotals div+div{border-top:1px solid #29436330}
+      .overkillTotals strong{font-size:21px;font-variant-numeric:tabular-nums}
+    </style>
   </head>
   <body>
     <div class="coastScene" aria-hidden="true">
@@ -42,8 +53,9 @@
     <!-- updates-start -->
     <nav id="releaseNav" aria-label="更新记录">
       <details>
-        <summary><b>更新记录</b><time datetime="2026-12-15">12.15</time><span>两份播报直接粘贴 · 大肥鱼助手</span></summary>
+        <summary><b>更新记录</b><time datetime="2026-12-15">12.15</time><span>蓝膜与壳体过杀 · 录入和汇总</span></summary>
         <ol>
+          <li><time datetime="2026-12-15">12.15</time><div><strong>蓝膜与壳体过杀</strong><p>保存时两项必填，没有请填 0。汇总盘底部分别合计，不计入不良总数。</p></div></li>
           <li><time datetime="2026-12-15">12.15</time><div><strong>两份播报直接粘贴</strong><p>交接班取累计数量，持续跟踪取发现日期和班次。条码、图片占位无需删除。</p></div></li>
           <li><time datetime="2026-12-15">12.15</time><div><strong>核查统计同屏</strong><p>蓝膜、壳体复扫时，相机下方直接显示六项统计和剩余差异。</p></div></li>
           <li><time datetime="2026-12-15">12.15</time><div><strong>批量异常自动填写</strong><p>选择地点和异常类型，自动匹配已确认档案，也可切换手动填写。</p></div></li>
@@ -202,9 +214,15 @@
       <!-- 同码跨项时选择唯一归属 -->
       <dialog id="saveDialog" aria-labelledby="saveTitle">
         <h2 id="saveTitle">核对本轮不良</h2>
-        <p id="saveTotal"></p><div id="saveGroups"></div><label for="roundNote">本轮备注（选填）</label>
+        <p id="saveTotal"></p><div id="saveGroups"></div>
+        <div id="overkillFields">
+          <label>蓝膜过杀（必填）<input id="filmOverkill" form="roundConfirm" required inputmode="numeric" pattern="[0-9]{1,9}" placeholder="件数"></label>
+          <label>壳体过杀（必填）<input id="shellOverkill" form="roundConfirm" required inputmode="numeric" pattern="[0-9]{1,9}" placeholder="件数"></label>
+        </div>
+        <small>没有过杀请填 0，两项都不计入不良总数。</small>
+        <label for="roundNote">本轮备注（选填）</label>
         <textarea id="roundNote" rows="2" maxlength="500" placeholder="例如：条码被蓝膜覆盖，2 件按未知补录"></textarea>
-        <form method="dialog"><button value="cancel" autofocus>返回修改</button><button value="save">确认保存</button></form>
+        <form id="roundConfirm" method="dialog"><button value="cancel" formnovalidate autofocus>返回修改</button><button value="save">确认保存</button></form>
       </dialog>
       <dialog id="damagePrompt" aria-labelledby="damageQuestion"><h2 id="damageQuestion">绝缘膜破损是否分类？</h2>
         <form method="dialog" class="viewTools"><button value="no">否，直接录入</button><button value="yes">是，选择分类</button><button value="cancel">取消</button></form></dialog>
@@ -322,11 +340,11 @@
     </main>
     <script src="vendor/jsQR.js"></script>
     <!-- 按依赖顺序加载各功能，最后由 main 初始化页面。 -->
-    <script src="js/catalog-seed.js?v=pit3-1"></script>
-    <script src="js/state.js?v=stable-draft-id"></script>
+    <script src="js/catalog-seed.js?v=overkill1"></script>
+    <script src="js/state.js?v=overkill1"></script>
     <script src="js/entry.js?v=pole-grade-1"></script>
-    <script src="js/shared.js?v=notice-glass-2"></script>
-    <script src="js/dashboard.js?v=pit3-1"></script>
+    <script src="js/shared.js?v=overkill1"></script>
+    <script src="js/dashboard.js?v=overkill1"></script>
     <script src="js/navigation.js?v=draft-lease"></script>
     <script src="js/damage.js?v=pit3-1"></script>
     <script src="js/scanner.js?v=audit-camera-2"></script>
@@ -334,7 +352,7 @@
     <script src="js/shell-audit.js?v=full-audit-1"></script>
     <script src="js/catalog.js?v=rings-1"></script>
     <script src="js/router.js?v=fish3"></script>
-    <script src="js/records.js?v=stable-draft-id"></script>
+    <script src="js/records.js?v=overkill1"></script>
     <script src="js/end-day.js"></script>
     <script src="js/main.js?v=draft-lease"></script>
     <script defer src="js/updates.js?v=visible2"></script>

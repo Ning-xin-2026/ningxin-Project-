@@ -236,3 +236,24 @@ function filmCodeText(round,code){
   const parts=[subtypeNames[14][(round.damageTypes?.[key]||0)-1],round.positions?.[key]].filter(Boolean);
   return parts.length?code+"（"+parts.join(" ")+"）":code;
 }
+
+// 仅兼容旧轮次的备注。新字段一旦存在（含 0），不再按人名或备注推算。
+function roundOverkill(row){
+  const {filmOverkill:film,shellOverkill:shell}=row;
+  if(film!=null||shell!=null)return {film,shell};
+  const s=String(row.note||"").normalize("NFKC").replace(/\s/g,"");
+  const m=/^(?:无异常)?(?:过杀?|过杀:)?([0-9]{1,9})(?:过杀)?(?:件|pcs)?$/i.exec(s);
+  const value=m?Number(m[1]):null;
+  if(row.person==="进博")return {film:null,shell:value};
+  return {film:["宁欣","大茹","一亮"].includes(row.person)?value:null,shell:null};
+}
+function overkillTotals(rows){
+  const totals={film:0,shell:0,missing:0};
+  for(const row of rows){
+    if(row.deleted||row.archived)continue;
+    const {film,shell}=roundOverkill(row);
+    totals.film+=film??0;totals.shell+=shell??0;
+    totals.missing+=row.overkillMissing??Number(film==null&&shell==null);
+  }
+  return totals;
+}

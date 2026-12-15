@@ -147,6 +147,8 @@ function renderRecords() {
             return items.length ? [group.title, ...items] : [];
           })
           .join("\n") || "本轮各项均为 0");
+      const over=roundOverkill(r);
+      info.textContent+="\n蓝膜过杀："+(over.film==null?"未填":over.film+" 件")+" · 壳体过杀："+(over.shell==null?"未填":over.shell+" 件");
       if(r.note)info.textContent+="\n备注："+r.note;
       const edit = document.createElement("a");
       edit.href = "#edit/" + key.slice(rowPrefix.length);
@@ -196,6 +198,25 @@ function reviewRound(round) {
   el("saveTotal").textContent = round.person + " · 合计 " + sum(round.counts) + " 件";
   el("roundNote").value=round.note||"";
   el("roundNote").oninput=()=>{round.note=el("roundNote").value;persist();};
+  // 两项都由本轮录入者填写。仅修改旧轮次时预填能从旧备注确定的那项。
+  const legacy=editing?roundOverkill(editing.record):{};
+  for(const [key,source] of [["filmOverkill","film"],["shellOverkill","shell"]]){
+    const input=el(key);
+    input.value=Object.hasOwn(round,key)?round[key]??"":legacy[source]??"";
+    input.oninput=()=>{
+      input.setCustomValidity("");
+      round[key]=/^[0-9]{1,9}$/.test(input.value)?Number(input.value):null;
+      persist();
+    };
+    input.oninvalid=()=>input.setCustomValidity("请填写 0 到 999999999 的整数，没有请填 0。");
+    input.setCustomValidity("");
+  }
+  el("roundConfirm").onsubmit=event=>{
+    if(event.submitter?.value==="save"){
+      for(const key of ["filmOverkill","shellOverkill"])round[key]=Number(el(key).value);
+      persist();
+    }
+  };
   const body = el("saveGroups");
   body.replaceChildren();
   for (const group of groups) {

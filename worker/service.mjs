@@ -44,7 +44,9 @@ export default {async fetch(request,env){
         const counts=[], forms=Array(subtypeNames[14].length).fill(0);
         const positions=Array(filmPositions.length).fill(0);
         const shellTotals=Object.fromEntries([6,28,35,36].map(id=>[id,Array(subtypeNames[id].length).fill(0)]));
-        for(const row of await liveRows(env)){
+        const activeRows=await liveRows(env);
+        const over=overkillTotals(activeRows);
+        for(const row of activeRows){
           if(row.deleted)continue;
           for (const id of [6,28,35,36]) {
             for (const code of row.codes?.[id] || []) {
@@ -61,7 +63,7 @@ export default {async fetch(request,env){
             if(shape===0 && position>=0)positions[position]++;
           }
         }
-        return json([{id:"summary",counts,filmTotals:{forms,positions},shellTotals}]);
+        return json([{id:"summary",counts,filmOverkill:over.film,shellOverkill:over.shell,overkillMissing:over.missing,filmTotals:{forms,positions},shellTotals}]);
       }
       const allowed=name==="建军" ? "/api/catalog" : "/api/table-view";
       const canExport = name === "丁工" && ["/api/excel/log", "/api/excel/codes"].includes(path);

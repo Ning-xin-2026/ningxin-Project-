@@ -377,6 +377,17 @@ function renderBoard(demo = false) {
     box.append(ranks,charts);
     if(extra.childElementCount)box.append(extra);
     box.append(detail);
+    if(!demo){
+      const totals=overkillTotals(rows.map(row=>row.record));
+      const card=boardNode("section",null,"panel overkillTotals");
+      for(const [name,count] of [["蓝膜",totals.film],["壳体",totals.shell]]){
+        const line=boardNode("div");
+        line.append(boardNode("span",name+"今日过杀："),boardNode("strong",count+" 件"));
+        card.append(line);
+      }
+      if(totals.missing)card.append(boardNode("small",totals.missing+" 轮旧记录未填过杀数量，合计仅含已知件数。"));
+      box.append(card);
+    }
   } catch {
     el("boardTotal").textContent = "无法读取本机记录。";
   }

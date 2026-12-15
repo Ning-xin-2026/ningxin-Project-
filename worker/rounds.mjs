@@ -147,9 +147,11 @@ async function rounds(request,env,path){
     let r;try{r=await request.json();}catch{return json({},400);}
     lease=validBarcodeLease(r?.barcodeLease)?r.barcodeLease:"";
     const catalog=(await readCatalog(bucket)).items;
+    if(![r?.filmOverkill,r?.shellOverkill].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=999999999))
+      return json({message:"蓝膜和壳体过杀均须填写非负整数，没有请填 0。未显示输入框请保留草稿后刷新。"},400);
     if(!validRound(r,catalog,previous))return json({message:"请核对数量、条码和项目启用状态"},400);
     const now=Date.now();
-    next={id,note:r.note||"",unknown:unknownBatches(r,previous,user.name,now),person:previous?.person||user.name,time:previous?.time||Date.now(),counts:r.counts,damageTypes:r.damageTypes||{},positions:r.positions||{},codes:r.codes||{},labels:r.labels||{},codeTimes:r.codeTimes||{},scanHits:r.scanHits||{},scanStarted:r.scanStarted||{}};
+    next={id,filmOverkill:r.filmOverkill,shellOverkill:r.shellOverkill,note:r.note||"",unknown:unknownBatches(r,previous,user.name,now),person:previous?.person||user.name,time:previous?.time||Date.now(),counts:r.counts,damageTypes:r.damageTypes||{},positions:r.positions||{},codes:r.codes||{},labels:r.labels||{},codeTimes:r.codeTimes||{},scanHits:r.scanHits||{},scanStarted:r.scanStarted||{}};
   }else if(request.method==="DELETE"&&previous){next={id,deleted:true};}
   else return json({},405);
   next.revision=crypto.randomUUID();next.operation=op;next.actor=user.name;

@@ -60,7 +60,7 @@ function showBatchNotice(rows, logSheets) {
 
 function roundContents(r){
   return JSON.stringify([r.counts,r.codes||{},r.damageTypes||{},r.positions||{},r.codeTimes||{},
-    r.scanHits||{},r.scanStarted||{},r.labels||{},r.note||""]);
+    r.scanHits||{},r.scanStarted||{},r.labels||{},r.note||"",r.filmOverkill,r.shellOverkill]);
 }
 let sharedRows = new Map();
 let refreshSequence = 0;

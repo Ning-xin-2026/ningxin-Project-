@@ -13,7 +13,7 @@ sqlite.exec("INSERT INTO import_flags VALUES ('r2-v1'); INSERT INTO closed_logs 
 const env={DB:db,BUCKET:{}}, a=crypto.randomUUID(), b=crypto.randomUUID(), id=crypto.randomUUID();
 function req(method,body,lease){return new Request("http://localhost/",{method,headers:{user:lease===b?"b":"a","oai-authenticated-user-id":"test","X-Operation-Id":crypto.randomUUID()},body:JSON.stringify(body)})}
 const check=async (codes,lease,round="")=>(await api.checkBarcodes(req("POST",{codes,lease,id:round},lease),env)).json();
-const save=(lease,key)=>api.rounds(req("PUT",{counts:[1],codes:{1:["oldCode"]},barcodeLease:lease},lease),env,"/api/rounds/"+key);
+const save=(lease,key)=>api.rounds(req("PUT",{filmOverkill:0,shellOverkill:3,counts:[1],codes:{1:["oldCode"]},barcodeLease:lease},lease),env,"/api/rounds/"+key);
 assert.deepEqual(await check(["oldCode"]),[]);
 assert.deepEqual(await check(["oldCode"],a),[]);
 assert.equal((await check(["oldCode"],b))[0].pendingOwner,"宁欣");
@@ -25,3 +25,19 @@ assert.deepEqual(await check(["oldCode"],undefined,id),[]);
 assert.equal((await save(b,crypto.randomUUID())).status,409);
 assert.equal(sqlite.prepare("SELECT count(*) n FROM closed_codes").get().n,1);
 console.log("9 assertions OK");
+const stored=JSON.parse(sqlite.prepare("SELECT payload FROM live_rounds WHERE id=?").get(id).payload);
+assert.deepEqual([stored.filmOverkill,stored.shellOverkill,stored.counts],[0,3,[1]]);
+for(const bad of [undefined,null,"",1.5,-1,1000000000]){
+  for(const field of ["filmOverkill","shellOverkill"]){
+    const body={counts:[0],filmOverkill:2,shellOverkill:0,[field]:bad};
+    assert.equal((await api.rounds(req("PUT",body,a),env,"/api/rounds/"+crypto.randomUUID())).status,400);
+  }
+}
+const edit=req("PUT",{...stored,filmOverkill:11,shellOverkill:0},b);
+edit.headers.set("If-Match",stored.revision);
+const revised=await (await api.rounds(edit,env,"/api/rounds/"+id)).json();
+assert.deepEqual([revised.filmOverkill,revised.shellOverkill,revised.person],[11,0,"宁欣"]);
+const totals=Function(read("dist/js/catalog-seed.js")+"\nreturn overkillTotals")();
+const rows=[{person:"宁欣",note:"无异常 过12"},{person:"大茹",note:"无异常8"},{person:"一亮",note:"无异常 4过杀"},{person:"进博",note:"无异常 6"},{person:"进博",note:"无异常"},{person:"进博",note:"7:30"},{person:"进博",note:"无异常99",filmOverkill:5,shellOverkill:0},{filmOverkill:16,shellOverkill:12,deleted:true},{filmOverkill:1,shellOverkill:4,archived:true}];
+assert.deepEqual(totals(rows),{film:29,shell:6,missing:2});
+assert.deepEqual(totals([]),{film:0,shell:0,missing:0});
