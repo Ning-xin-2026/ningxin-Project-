@@ -32,6 +32,17 @@ function handoverDate(now){
   const d=new Date(now+28800000);
   return (d.getUTCMonth()+1)+"月"+d.getUTCDate()+"日白班";
 }
+// 交接报本班结束累计。同班重报只取班前基数，避免重复加当班。
+function shiftTotal(previous,n){
+  if([previous,n].some(v=>String(v).trim()===""||!Number.isSafeInteger(Number(v))||Number(v)<0))return null;
+  const total=Number(previous)+Number(n);
+  return Number.isSafeInteger(total)?total:null;
+}
+function handoverBase(r,info){
+  if(!r?.found||r.closed||r.date>info.date||(r.date===info.date&&r.shift==="夜班"&&info.shift==="白班"))return null;
+  const v=r.date===info.date&&r.shift===info.shift?r.a:r.total;
+  return Number.isSafeInteger(v)&&v>=0?v:null;
+}
 function handoverText(date,place,work,issues){
   const blocks=work.map(([name,pending,current,ok,ng])=>{
     const short=name==="负极焊接区脏污"?"脏污":name;
@@ -39,8 +50,8 @@ function handoverText(date,place,work,issues){
       short+"已处理OK："+ok+"pcs",short+"已处理NG："+ng+"pcs"].join("\n");
   });
   return [date+"  "+place,"一、返工类型汇总",blocks.join("\n\n"),"",
-    "二、当班批量问题汇总：",issues.length?issues.map(([name,n],i)=>
-      (i+1)+"."+name+"-累计数量    pcs-当班数量"+n+"pcs").join("\n"):"无"].join("\n");
+    "二、当班批量问题汇总：",issues.length?issues.map(([name,n,previous],i)=>
+      (i+1)+"."+name+"-累计数量"+shiftTotal(previous,n)+"pcs-当班数量"+n+"pcs").join("\n"):"无"].join("\n");
 }
 // 夜班跨零点时沿用开班日，交接重叠时段可手选班次。
 function reportShift(now,shift){
@@ -220,27 +231,68 @@ window.openHandover=async function(host,tracking=false,prior){
     });
     const syncDirt=editable(work[0][2]);
     const hint=make("small"),issues=make("div");
+    const shift=shiftPicker("当班班次",reportShift(Date.now()).shift);
+    const info=()=>reportShift(Date.now(),shift.value);
+    place.onchange=shift.onchange=()=>{
+      date.textContent=info().label;
+      for(const e of entries.values())e.lookup();
+    };
+    verify=async()=>{
+      const ok=await Promise.all([...entries.values()].map(e=>e.check()));
+      return ok.every(Boolean);
+    };
     function addIssue(){
       const box=make("div"),select=make("select"),n=qty();
       box.className="shiftIssue";select.required=true;
       select.add(new Option("请选择当班批量不良",""));
       picker(select);
       const sync=editable(n);
-      const show=()=>sync(counts.get(select.value)||0);
-      select.onchange=()=>{delete n.dataset.edited;show()};
-      field(box,"不良名称",select);field(box,"当班数量（pcs）",n);
-      box.append(button("移除",()=>{entries.delete(box);box.remove();invalidate()}));
-      entries.set(box,{select,n,show});issues.append(box);invalidate();
+      const previous=qty(""),total=make("b"),source=make("small");
+      let request=0,auto=false;
+      const calculate=()=>{
+        const value=shiftTotal(previous.value,n.value);
+        total.textContent=value===null?"请填写往期和当班数量":"累计数量："+value+"pcs";
+      };
+      const show=()=>{sync(counts.get(select.value)||0);calculate()};
+      async function lookup(recheck=false){
+        const id=++request;
+        if(!recheck){previous.value="";auto=false;calculate()}
+        if(!place.value||!select.value){source.textContent="先选地点和不良名称，再核对往期数量。";return false}
+        source.textContent="正在核对往期档案…";
+        let r;
+        try{
+          const query=new URLSearchParams({place:place.value,name:select.value});
+          const res=await fetch("/api/batch-journal?"+query,{cache:"no-store",headers:{Authorization:"Bearer "+sessionStorage.getItem(tokenKey)}});
+          if(!res.ok)throw Error();
+          r=await res.json();
+        }catch{r=null}
+        if(id!==request||!current()||!entries.has(box))return false;
+        const base=handoverBase(r,info()),old=previous.value;
+        auto=base!==null;
+        previous.value=auto?String(base):"";
+        calculate();
+        source.textContent=auto?"往期取自 "+r.date+r.shift+"，可手动更正。":"无可用档案，请手填往期，首次发生填 0。";
+        if(recheck&&old!==previous.value){invalidate();source.textContent+=" 往期有变化，请重新核对。";return false}
+        return auto;
+      }
+      previous.oninput=()=>{request++;auto=false;source.textContent="已手动填写往期数量。";calculate()};
+      n.addEventListener("input",calculate);
+      select.onchange=()=>{delete n.dataset.edited;show();lookup()};
+      field(box,"不良名称",select);field(box,"往期数量（pcs）",previous);
+      box.append(source);field(box,"当班数量（pcs）",n);
+      box.append(total,button("移除",()=>{entries.delete(box);box.remove();invalidate()}));
+      entries.set(box,{select,n,previous,show,lookup,check:()=>auto?lookup(true):shiftTotal(previous.value,n.value)!==null});
+      issues.append(box);invalidate();
     }
-    panel.append(hint,make("h3","二、当班批量问题汇总"),make("small","选择当班不良，可添加多项，累计数量留空。没有批量问题时移除所有项。"),issues,button("＋ 添加批量问题",addIssue));
+    panel.append(hint,make("h3","二、当班批量问题汇总"),make("small","累计数量＝往期数量＋当班数量。没有批量问题时移除所有项。"),issues,button("＋ 添加批量问题",addIssue));
     update=()=>{
       hint.textContent="盖板/扣边生锈合计 "+(counts.get("盖板/扣边生锈")||0)+" 件，扣边生锈请单独填写。";
       syncDirt(counts.get(dirt)||0);
-      date.textContent=handoverDate(Date.now());
+      date.textContent=info().label;
       for(const e of entries.values()){picker(e.select);e.show()}
     };
     output=()=>handoverText(date.textContent,place.value,work.map(([name,...a])=>[name,...a.map(x=>Number(x.value))]),
-      [...entries.values()].map(({select,n})=>[select.value,Number(n.value)]));
+      [...entries.values()].map(({select,n,previous})=>[select.value,Number(n.value),Number(previous.value)]));
     if(counts.size)queueMicrotask(()=>{if(current())addIssue()});
   }
   preview.readOnly=true;preview.rows=tracking?8:14;preview.setAttribute("aria-label",title+"预览");
