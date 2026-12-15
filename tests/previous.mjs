@@ -23,3 +23,33 @@ test("跨年夜班发现日期不丢失",()=>{
 test("拒绝不可识别、日期错误、拼接播报、负数与超大数量",()=>{
  for(const v of [msg+"\n"+msg,msg.replace(name,"别的项目"),msg.replace("11月13","2月29"),msg.replace("11月13日白班","12月14日夜班"),msg.replace("300pcs","-2pcs"),msg.replace("300pcs","99999999999999999pcs"),msg.replace("中心库","别处")])assert.throws(()=>read(v));
 });
+
+const pair=Function("window",src("previous")+"\nreturn pairReports")({});
+const hand=`12月14日  夜班  中心库
+一、返工类型汇总
+负极焊接区脏污当班总数：15pcs
+二、当班批量问题汇总：
+1.绝缘膜破损（点状）-累计数量4521pcs-当班数量121pcs
+2.极柱残缺-累计数量91pcs-当班数量15pcs
+[图片]`;
+const track=`❌批量问题持续跟踪❌
+日期：12月14日夜班 （中心库）
+异常类型：绝缘膜破损（点状）
+发现批量日期：11月13日白班
+往期异常总数量：4400pcs
+当班次异常数量：120pcs
+条码
+上部破损
+TEST001
+[图片]`;
+const parsePair=s=>pair(s,new Set([name,"极柱残缺"]),Date.parse("2026-12-15T06:00Z"));
+test("整段企微原文任意顺序，取交接班累计和跟踪发现日期",()=>{
+ for(const s of [hand+"\n"+track,track+"\r\n"+hand,(hand+"\n"+track).replaceAll("：",":").replaceAll("中心库","（BBA）").replace("（（BBA））","（BBA）")]){
+   const x=parsePair(s);
+   assert.equal(x.total,4521);assert.equal(x.b,121);assert.equal(x.found,"2026-11-13");assert.equal(x.first,"11月13日白班");
+   assert.ok(!JSON.stringify(x).includes("TEST001"));
+ }
+});
+test("缺失、重名、不同地点和班次不能混填",()=>{
+ for(const s of [hand,track,hand+"\n"+track.replace("中心库","BBA"),hand+"\n"+track.replace("夜班","白班"),hand+"\n"+track.replace(name,"极柱划痕"),hand.replace("极柱残缺",name)+"\n"+track])assert.throws(()=>parsePair(s));
+});

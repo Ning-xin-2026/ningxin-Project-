@@ -28,6 +28,48 @@ function parsePrevious(s,allowed,now=Date.now()){
  const key=[place,name,found,first.slice(-2),date,day.slice(-2)].join("|");
  return {date,found,day,place,name,first,a,b,total:a+b,key};
 }
+// 只提取两份原文中的结构化字段。条码、图片占位和返工明细留在本机。
+function pairReports(text,allowed,now=Date.now()){
+  const rows=text.normalize("NFKC").split(/[\r\n]+/).map(s=>s.replace(/[\s\u200b\ufeff]/g,"").replace(/bba/ig,"BBA")).filter(Boolean);
+  function one(re,tip){
+    const hits=rows.map(s=>s.match(re)).filter(Boolean);
+    if(hits.length>1)throw Error("发现多条"+tip+"，请每次核对一组。");
+    return hits[0];
+  }
+  const head=one(/^(\d{1,2}月\d{1,2}日(?:白班|夜班))\(?((?:中心库|BBA))\)?$/,"交接班标题");
+  const date=one(/^日期:(\d{1,2}月\d{1,2}日(?:白班|夜班))\(?((?:中心库|BBA))\)?$/,"持续跟踪日期");
+  const type=one(/^异常类型:(.+)$/,"跟踪异常类型");
+  const found=one(/^发现批量日期:(\d{1,2}月\d{1,2}日(?:白班|夜班))$/,"发现日期");
+  const canon=s=>{
+    const name=s.replace(/\(/g,"（").replace(/\)/g,"）");
+    if(["极柱探针划痕","极柱划痕探针"].includes(name.replace(/[（）·]/g,"")))return "极柱划痕探针";
+    return [...allowed].find(x=>x.replace(/\s/g,"")===name)||name;
+  };
+  const issues=rows.map(s=>s.match(/^(?:\d+[.、)])?(.+?)[—-]累计数量:?(\d+)pcs[—-]当班数量:?(\d+)pcs$/i)).filter(Boolean);
+  if(!head){
+    if(issues.length)throw Error("请保留交接班首行的日期、班次和地点。");
+    if(date&&type&&found)throw Error("已识别"+canon(type[1])+"，发现于"+found[1]+"。再粘贴交接班汇总取累计数量。");
+    throw Error("请粘贴交接班汇总和批量问题持续跟踪原文。");
+  }
+  if(!issues.length)throw Error("未找到交接班的累计数量，请保留批量问题汇总明细。");
+  if(!date||!type||!found)throw Error("已识别交接班："+issues.map(m=>canon(m[1])+" "+m[2]+" pcs").join("、")+"。再粘贴持续跟踪原文取发现日期。");
+  if(date[2]!==head[2])throw Error("两份播报地点不同，请核对。");
+  const name=canon(type[1]);
+  if(name.includes("残缺")&&/探针|划痕/.test(name))throw Error("探针划痕和极柱残缺请分开核对。");
+  const matches=issues.filter(m=>canon(m[1])===name);
+  if(matches.length!==1)throw Error("交接班中「"+name+"」"+(matches.length?"有多条":"未找到")+"，请核对。");
+  const [, ,total,current]=matches[0];
+  if(![total,current].every(s=>Number.isSafeInteger(Number(s))))throw Error("数量超出范围。");
+  const shift=s=>s.replace(/^0/,"").replace("月0","月");
+  if(shift(date[1])!==shift(head[1]))throw Error("两份播报的日期或班次不同，请核对同班次原文。");
+  // 复用档案原有的期初、当班两列。传给下一班的数始终直接取交接班累计。
+  if(Number(current)>Number(total))throw Error("交接班当班数量超过累计，请核对。");
+  const x=parsePrevious(["❌批量问题持续跟踪❌","日期："+head[1]+" （"+head[2]+"）","异常类型："+name,
+    "发现批量日期："+found[1],"往期异常总数量："+(Number(total)-Number(current))+"pcs","当班次异常数量："+current+"pcs"].join("\n"),allowed,now);
+  x.total=Number(total);
+  x.source=x.found;
+  return x;
+}
 // 同一页面只保留核对过的数字，不持久化群消息。重复带入始终覆盖输入框，不追加。
 (()=>{
   const checked=new Map();
@@ -51,24 +93,25 @@ function parsePrevious(s,allowed,now=Date.now()){
     const button=(caption,onclick)=>Object.assign(node("button",caption),{type:"button",onclick});
     const panel=node("section"),input=node("textarea"),hint=node("small"),info=node("div"),math=node("b");
     panel.className="shiftReport";
-    input.rows=7;input.spellcheck=false;input.placeholder="长按粘贴一条完整的六行播报";
-    input.setAttribute("aria-label","对班播报");
+    const second=node("textarea");
+    const rawText=()=>input.value+"\n"+second.value;
+    for(const [box,label] of [[input,"交接班汇总"],[second,"批量问题持续跟踪"]]){
+      box.rows=4;box.spellcheck=false;box.placeholder="长按粘贴"+label+"原文";
+      box.setAttribute("aria-label",label+"原文");
+      box.style.cssText="user-select:text;-webkit-user-select:text;-webkit-touch-callout:default";
+    }
     info.style.whiteSpace="pre-line";hint.setAttribute("role","status");
     function check(){
       info.textContent=math.textContent=hint.textContent="";
       confirm.hidden=true;
-      if(!input.value)return;
+      if(!rawText().trim())return;
       try{
-        const x=parsePrevious(input.value,allowed);
-        // TODO(batch-autofill) 暂缓。下方日期是临时口径，确认后再调整，保留原始发现日期。
-        x.source=x.found;
-        if(["绝缘膜破损（点状）","绝缘膜破损（线状）"].includes(x.name)&&x.date>="2026-11-10"&&x.date<="2026-12-31"&&x.source.startsWith("2026-11-"))x.found="2026-11-10";
+        const x=pairReports(rawText(),allowed);
         const key=owner+"|"+x.key,old=checked.get(key);
         info.textContent=x.name+" · "+x.place+"\n对班播报　"+x.date+" "+x.day.slice(-2)+"\n发现日期　"+x.found+" "+x.first.slice(-2);
-        if(x.source!==x.found)info.textContent+="\n原播报日期 "+x.source+"，暂按 11 月 10 日核对。";
         if(x.name==="极柱划痕探针")info.textContent+="\n第 3 项 · 极柱划痕，仅取探针数量";
         if(x.name==="极柱残缺")info.textContent+="\n第 6 项 · 极柱残缺";
-        math.textContent="本班往期　"+x.a+" ＋ "+x.b+" ＝ "+x.total+" pcs";
+        math.textContent="往期数量　"+x.total+" pcs（交接班累计，直接带入）";
         const changed=old&&(old.a!==x.a||old.b!==x.b);
         if(old)hint.textContent=changed?"同班次上次合算为 "+old.total+" pcs，数字有变动，请核实更正。":"已核对过这条播报，再次带入不会重复累加。";
         if(owner==="丁工"){hint.textContent="当前账号仅可试算。";return}
@@ -84,15 +127,22 @@ function parsePrevious(s,allowed,now=Date.now()){
       checked.set(key,{a:x.a,b:x.b,total:x.total});
       apply(x);
     });
-    const controls=node("div");controls.className="shiftGrid";
-    controls.append(button("清空",()=>{input.value="";check()}),button("粘贴并核对",async()=>{
-      try{
-        const text=await navigator.clipboard.readText();
-        if(owner!==username||!host.contains(panel))return;
-        input.value=text;check();
-      }catch{input.focus();hint.textContent="请在输入框长按并选择粘贴。"}
-    }));
-    panel.append(node("b","对班播报核对"),node("small","仅在本机解析。年份按最近一次对应日期推算，请核对。"),input,controls,info,math,hint,confirm);
+    function controls(box){
+      const group=node("div");group.className="shiftGrid";
+      group.append(button("清空",()=>{box.value="";check()}),button("粘贴并核对",async()=>{
+        const before=box.value;
+        try{
+          const text=await navigator.clipboard.readText();
+          if(owner!==username||!host.contains(panel)||before!==box.value)return;
+          if(!text.trim())throw Error();
+          box.value=text;check();
+        }catch{box.focus();hint.textContent="请在输入框长按并选择粘贴。"}
+      }));
+      return group;
+    }
+    panel.append(node("b","对班播报核对"),node("small","分两次粘贴，也可把两份原文一起贴进任一框。条码和图片占位会自动忽略。"),
+      node("b","交接班汇总 · 取累计数量"),input,controls(input),
+      node("b","持续跟踪 · 取发现日期和班次"),second,controls(second),info,math,hint,confirm);
     if(owner==="宁欣"){
       const list=node("div"),status=node("small");
       status.setAttribute("role","status");
@@ -132,8 +182,8 @@ function parsePrevious(s,allowed,now=Date.now()){
       }
       const save=action("核对并保存档案",async()=>{
         const v=check();if(!v)return;
-        const before=input.value,rows=await api(),x=v.x;
-        if(before!==input.value||!active())return;
+        const before=rawText(),rows=await api(),x=v.x;
+        if(before!==rawText()||!active())return;
         const old=rows.find(r=>r.name===x.name&&r.place===x.place);
         const first=x.first.slice(-2),shift=x.day.slice(-2);
         let warning="";
@@ -150,6 +200,6 @@ function parsePrevious(s,allowed,now=Date.now()){
       panel.append(node("b","批量异常档案"),node("small","仅确认保存时提交播报字段，保留更正历史，不修改条码和轮次。"),save,action("查看 / 刷新档案",refresh),status,list);
     }
     host.replaceChildren(panel);
-    input.oninput=check;check();
+    input.oninput=second.oninput=check;check();
   };
 })();
