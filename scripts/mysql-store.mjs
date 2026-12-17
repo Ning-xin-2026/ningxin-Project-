@@ -17,8 +17,8 @@ function selectSql(sql){
     .replaceAll("json_extract(v.payload,'$.person')","JSON_UNQUOTE(JSON_EXTRACT(v.payload,'$.person'))")
     .replaceAll("json_extract(r.payload,'$.deleted')","IF("+active.replace("payload","r.payload")+",0,1)")
     .replace(/json_extract\(([rv]\.)?payload,'\$\.time'\)/g,"CAST($& AS UNSIGNED)")
-    .replace("SELECT sum(value) FROM json_each(v.payload,'$.counts')","SELECT SUM(qty) FROM "+counts)
-    .replace("json_each(payload,'$.codeTimes')","JSON_TABLE(payload,'$.codeTimes.*' COLUMNS(value BIGINT PATH '$')) timeset")
+    .replace("SELECT sum(value) FROM json_each(v.payload,'$.counts')",()=>"SELECT SUM(qty) FROM "+counts)
+    .replace("json_each(payload,'$.codeTimes')",()=>"JSON_TABLE(payload,'$.codeTimes.*' COLUMNS(value BIGINT PATH '$')) timeset")
     .replace(/\) WHERE COALESCE\(JSON_UNQUOTE/gi,") AS combined WHERE COALESCE(JSON_UNQUOTE")
     .replace("SELECT * FROM closed_days","SELECT id,closed_at,person,rounds,pieces,codes FROM closed_days");
 }
