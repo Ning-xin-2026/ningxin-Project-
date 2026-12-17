@@ -52,8 +52,11 @@
 <!-- updates-start -->
     <nav id="releaseNav" aria-label="更新记录">
       <details>
-        <summary><b>更新记录</b><time datetime="2026-12-15">12.15</time><span>交接班自动计算累计数量</span></summary>
+        <summary><b>更新记录</b><time datetime="2026-12-17">12.17</time><span>盖板划伤分类与交接班核对</span></summary>
         <ol>
+          <li><time datetime="2026-12-17">12.17</time><div><strong>盖板划伤分类</strong><p>26.1 盖板划伤（普通）、26.2 盖板划伤（太阳纹）、26.3 盖板（刻痕）。旧播报中的普通划伤仍可识别。</p></div></li>
+          <li><time datetime="2026-12-17">12.17</time><div><strong>同班重报去重</strong><p>同班带入取班前数量，换班后取上一班累计。生成前请核对当班数量。</p></div></li>
+          <li><time datetime="2026-12-17">12.17</time><div><strong>播报日期与档案</strong><p>交接班、持续跟踪和首次发现分别记日期与班次。跨年时请核对年份，日期有歧义时可补写年份。</p></div></li>
           <li><time datetime="2026-12-15">12.15</time><div><strong>交接班汇总</strong><p>往期加当班，自动算出累计数量。可手动更正往期数量。</p></div></li>
           <li><time datetime="2026-12-15">12.15</time><div><strong>跨班核对与保存进度</strong><p>允许不同班次的交接和跟踪播报配对。保存后自动回读，核实成功再显示完成。</p></div></li>
           <li><time datetime="2026-12-15">12.15</time><div><strong>蓝膜与壳体过杀</strong><p>保存时两项必填，没有请填 0。汇总盘底部分别合计，不计入不良总数。</p></div></li>
@@ -343,7 +346,7 @@
     </main>
     <script src="vendor/jsQR.js"></script>
     <!-- 按依赖顺序加载各功能，最后由 main 初始化页面。 -->
-    <script src="js/catalog-seed.js?v=cover3"></script>
+    <script src="js/catalog-seed.js?v=cover4"></script>
     <script src="js/state.js?v=overkill1"></script>
     <script src="js/entry.js?v=pole-grade-1"></script>
     <script src="js/shared.js?v=overkill1"></script>
@@ -362,10 +365,10 @@
     <link rel="stylesheet" href="pet/workbench.css?v=fish3" />
     <script defer src="pet/pet.js?v=pet1" data-size="104" data-bottom="74" data-paused></script>
     <link rel="stylesheet" href="pet/handover.css?v=1" />
-    <script defer src="pet/handover.js?v=5"></script>
+    <script defer src="pet/handover.js?v=6"></script>
     <link rel="stylesheet" href="pet/inspection.css?v=1" />
     <script defer src="pet/inspection.js?v=1"></script>
-    <script defer src="pet/previous.js?v=4"></script>
+    <script defer src="pet/previous.js?v=5"></script>
     <script defer src="pet/workbench.js?v=previous1"></script>
     <link rel="stylesheet" href="pet/chat.css?v=chat2" /><script defer src="pet/chat.js?v=chat2"></script><!-- pet-end -->
   </body>

@@ -1,24 +1,33 @@
 "use strict";
+// 兼容两种历史播报名称。编号和原始条码不变。
+function reportName(name){
+  return ["普通盖板划伤","盖板划伤普通","盖板划伤(普通)"].includes(name)?"盖板划伤（普通）":name;
+}
 function parsePrevious(s,allowed,now=Date.now()){
  const example=["❌批量问题持续跟踪❌","日期：12月14日白班 （中心库）","异常类型：绝缘膜破损（点状）","发现批量日期：11月13日白班","往期异常总数量：7480pcs","当班次异常数量：300pcs"];
  const lines=s.replace(/\r\n?/g,"\n").replace(/\n$/,"").split("\n");
  if(lines.length!==6)throw Error("需要完整的 6 行，当前 "+lines.length+" 行。每次只粘贴一条播报。");
  function get(i,re){const m=lines[i].match(re);if(!m)throw Error("第 "+(i+1)+" 行格式不符，参考「"+example[i]+"」。");return m}
  get(0,/^❌批量问题持续跟踪❌$/);
- const [,day,place]=get(1,/^日期：(\d{1,2}月\d{1,2}日(?:白班|夜班)) （(中心库|BBA)）$/);
- const raw=get(2,/^异常类型：(.+)$/)[1].trim();
+ const [,day,place]=get(1,/^日期：((?:20\d{2}年)?\d{1,2}月\d{1,2}日(?:白班|夜班)) （(中心库|BBA)）$/);
+ const raw=reportName(get(2,/^异常类型：(.+)$/)[1].trim());
  if(raw.includes("残缺")&&/探针|划痕/.test(raw))throw Error("探针划痕归第 3 项，极柱残缺归第 6 项。合并播报请先核实各自数量，分开粘贴。");
  const name=["极柱探针划痕","极柱划痕探针"].includes(raw.replace(/[（）()\s·]/g,""))?"极柱划痕探针":raw;
  if(!allowed.has(name))throw Error("第 3 行异常类型与工作台目录不匹配，请核对名称及细分类。");
- const first=get(3,/^发现批量日期：(\d{1,2}月\d{1,2}日(?:白班|夜班))$/)[1];
- // 原文无年份。先定位最近一次播报日，再以该日为界确定发现年份。
+ const first=get(3,/^发现批量日期：((?:20\d{2}年)?\d{1,2}月\d{1,2}日(?:白班|夜班))$/)[1];
+ // 无年份只在一月接上年十二月时推断跨年。其他倒序日期要求补写年份。
+ let inferred=false;
  function resolve(v,limit,line){
-   const [m,d]=v.match(/\d+/g).map(Number);
-   let year=Number(limit.slice(0,4));
-   if(m*100+d>Number(limit.slice(5,7))*100+Number(limit.slice(8)))year--;
+   const nums=v.match(/\d+/g).map(Number);
+   const explicit=nums.length===3;
+   let year=explicit?nums.shift():Number(limit.slice(0,4));
+   const [m,d]=nums;
+   if(!explicit&&m===12&&limit.slice(5,7)==="01"){year--;inferred=true}
    const date=new Date(Date.UTC(year,m-1,d));
    if(date.getUTCMonth()!==m-1||date.getUTCDate()!==d)throw Error("第 "+line+" 行日期无效。");
-   return date.toISOString().slice(0,10);
+   const iso=date.toISOString().slice(0,10);
+   if(iso>limit)throw Error("第 "+line+" 行日期晚于 "+limit+"，请核对。跨年请写明年份，如 2025年12月18日白班。");
+   return iso;
  }
  const date=resolve(day,new Date(now+28800000).toISOString().slice(0,10),2);
  const found=resolve(first,date,4);
@@ -26,7 +35,7 @@ function parsePrevious(s,allowed,now=Date.now()){
  const a=Number(get(4,/^往期异常总数量：(\d+)pcs$/)[1]),b=Number(get(5,/^当班次异常数量：(\d+)pcs$/)[1]);
  if(!Number.isSafeInteger(a+b))throw Error("数量超出可准确计算的范围。");
  const key=[place,name,found,first.slice(-2),date,day.slice(-2)].join("|");
- return {date,found,day,place,name,first,a,b,total:a+b,key};
+ return {date,found,day,place,name,first,a,b,total:a+b,key,shift:day.slice(-2),inferred};
 }
 // 只提取两份原文中的结构化字段。条码、图片占位和返工明细留在本机。
 function pairReports(text,allowed,now=Date.now()){
@@ -36,12 +45,12 @@ function pairReports(text,allowed,now=Date.now()){
     if(hits.length>1)throw Error("发现多条"+tip+"，请每次核对一组。");
     return hits[0];
   }
-  const head=one(/^(\d{1,2}月\d{1,2}日(?:白班|夜班))\(?((?:中心库|BBA))\)?$/,"交接班标题");
-  const date=one(/^日期:(\d{1,2}月\d{1,2}日(?:白班|夜班))\(?((?:中心库|BBA))\)?$/,"持续跟踪日期");
+  const head=one(/^((?:20\d{2}年)?\d{1,2}月\d{1,2}日(?:白班|夜班))\(?((?:中心库|BBA))\)?$/,"交接班标题");
+  const date=one(/^日期:((?:20\d{2}年)?\d{1,2}月\d{1,2}日(?:白班|夜班))\(?((?:中心库|BBA))\)?$/,"持续跟踪日期");
   const type=one(/^异常类型:(.+)$/,"跟踪异常类型");
-  const found=one(/^发现批量日期:(\d{1,2}月\d{1,2}日(?:白班|夜班))$/,"发现日期");
+  const found=one(/^发现批量日期:((?:20\d{2}年)?\d{1,2}月\d{1,2}日(?:白班|夜班))$/,"发现日期");
   const canon=s=>{
-    const name=s.replace(/\(/g,"（").replace(/\)/g,"）");
+    const name=reportName(s.replace(/\(/g,"（").replace(/\)/g,"）"));
     if(["极柱探针划痕","极柱划痕探针"].includes(name.replace(/[（）·]/g,"")))return "极柱划痕探针";
     return [...allowed].find(x=>x.replace(/\s/g,"")===name)||name;
   };
@@ -60,22 +69,19 @@ function pairReports(text,allowed,now=Date.now()){
   if(matches.length!==1)throw Error("交接班中「"+name+"」"+(matches.length?"有多条":"未找到")+"，请核对。");
   const [, ,total,current]=matches[0];
   if(![total,current].every(s=>Number.isSafeInteger(Number(s))))throw Error("数量超出范围。");
-  const shift=s=>s.replace(/^0/,"").replace("月0","月");
-  // 跟踪可以来自本班，交接可以来自上一班。累计始终归交接班，不能再加跟踪里的当班数。
-  const crossShift=shift(date[1])!==shift(head[1]);
   // 复用档案原有的期初、当班两列。传给下一班的数始终直接取交接班累计。
   if(Number(current)>Number(total))throw Error("交接班当班数量超过累计，请核对。");
   const x=parsePrevious(["❌批量问题持续跟踪❌","日期："+head[1]+" （"+head[2]+"）","异常类型："+name,
     "发现批量日期："+found[1],"往期异常总数量："+(Number(total)-Number(current))+"pcs","当班次异常数量："+current+"pcs"].join("\n"),allowed,now);
-  x.total=Number(total);
-  x.source=x.found;
+  // 交接班决定累计归属，持续跟踪标题提供原报日期，发现时间单独保存。
+  const tracking=parsePrevious(["❌批量问题持续跟踪❌","日期："+date[1]+" （"+date[2]+"）","异常类型："+name,
+    "发现批量日期："+found[1],"往期异常总数量：0pcs","当班次异常数量：0pcs"].join("\n"),allowed,now);
+  if(tracking.found!==x.found)throw Error("两份播报的发现年份不同，请补写年份。");
+  x.source=tracking.date;
+  x.sourceShift=tracking.shift;
   x.trackingDay=date[1];
-  x.crossShift=crossShift;
-  if(crossShift){
-    const tracking=parsePrevious(["❌批量问题持续跟踪❌","日期："+date[1]+" （"+date[2]+"）","异常类型："+name,
-      "发现批量日期："+found[1],"往期异常总数量：0pcs","当班次异常数量：0pcs"].join("\n"),allowed,now);
-    if(tracking.found!==x.found)throw Error("发现日期在两份播报中推算的年份不同，请核实批次。");
-  }
+  x.crossShift=x.date!==x.source||x.shift!==x.sourceShift;
+  x.inferred=x.inferred||tracking.inferred;
   return x;
 }
 // 同一页面只保留核对过的数字，不持久化群消息。重复带入始终覆盖输入框，不追加。
@@ -119,10 +125,11 @@ function pairReports(text,allowed,now=Date.now()){
         const x=pairReports(rawText(),allowed);
         const key=owner+"|"+x.key,old=checked.get(key);
         info.textContent=x.name+" · "+x.place+"\n对班播报　"+x.date+" "+x.day.slice(-2)+"\n发现日期　"+x.found+" "+x.first.slice(-2);
-        if(x.crossShift)info.textContent+="\n跨班核对 · 持续跟踪 "+x.trackingDay+" 仅取发现日期和班次";
+        info.textContent+="\n持续跟踪　"+x.source+x.sourceShift+(x.crossShift?" · 跨班核对":"");
+        if(x.inferred)info.textContent+="\n已按跨年推算，请核对完整年份。";
         if(x.name==="极柱划痕探针")info.textContent+="\n第 3 项 · 极柱划痕，仅取探针数量";
         if(x.name==="极柱残缺")info.textContent+="\n第 6 项 · 极柱残缺";
-        math.textContent="往期数量　"+x.total+" pcs（交接班累计，直接带入）";
+        math.textContent="交接班累计　"+x.total+" pcs（同班带入班前 "+x.a+" pcs）";
         const changed=old&&(old.a!==x.a||old.b!==x.b);
         if(old)hint.textContent=changed?"同班次上次合算为 "+old.total+" pcs，数字有变动，请核实更正。":"已核对过这条播报，再次带入不会重复累加。";
         if(owner==="丁工"){hint.textContent="当前账号仅可试算。";return}
@@ -135,6 +142,7 @@ function pairReports(text,allowed,now=Date.now()){
       const data=check();
       if(!data||owner!==username||!host.contains(panel))return;
       const {x,key}=data;
+      if(x.inferred&&!window.confirm("跨年核对：交接 "+x.date+"，跟踪 "+x.source+"，发现 "+x.found+"。确认带入？"))return;
       checked.set(key,{a:x.a,b:x.b,total:x.total});
       apply(x);
     });
@@ -197,7 +205,7 @@ function pairReports(text,allowed,now=Date.now()){
           const line=node("details");
           line.style.padding="12px 0";
           line.append(node("summary",r.place+" · "+r.name+" · "+r.total+" pcs "+(r.closed?"已结案":latest?"跟踪中":"历史")),
-            node("p","发现 "+r.found+r.first+"（原报 "+r.source+"）\n播报 "+r.date+r.shift+"\n"+r.a+" ＋ "+r.b+" ＝ "+r.total+" pcs\n"+new Date(r.at).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})));
+            node("p","发现 "+r.found+r.first+"（持续跟踪 "+(r.sourceShift?r.source+r.sourceShift:"旧档未单独记录")+"）\n播报 "+r.date+r.shift+"\n"+r.a+" ＋ "+r.b+" ＝ "+r.total+" pcs\n"+new Date(r.at).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})));
           if(latest&&!r.closed)line.append(action("结案",async()=>{
             if(!window.confirm("确认结案 "+r.place+" · "+r.name+"？历史仍保留。"))return;
             await api({close:r.seq,version:rows[0].seq});await refresh();
@@ -219,21 +227,21 @@ function pairReports(text,allowed,now=Date.now()){
         const old=rows.find(r=>r.name===x.name&&r.place===x.place);
         const first=x.first.slice(-2),shift=x.day.slice(-2);
         let warning=x.crossShift?"跨班核对：交接班 "+x.day+" 取累计，持续跟踪 "+x.trackingDay+" 取发现日期。":"";
-        const matches=r=>r&&!r.closed&&r.name===x.name&&r.place===x.place&&r.date===x.date&&r.shift===shift&&r.found===x.found&&r.first===first&&r.total===x.total&&r.a===x.a&&r.b===x.b;
+        const matches=r=>r&&!r.closed&&r.name===x.name&&r.place===x.place&&r.date===x.date&&r.shift===shift&&r.found===x.found&&r.first===first&&r.source===x.source&&r.sourceShift===x.sourceShift&&r.total===x.total&&r.a===x.a&&r.b===x.b;
         if(matches(old)){showRows(rows);stage(4,"已核实相同档案，无需重复保存。");return}
         if(old&&!old.closed){
           if(old.found!==x.found||old.first!==first)throw Error("发现批次锁定为 "+old.found+old.first+"，请核对。新批次请先核实旧批次已结案。");
           if(old.date===x.date&&old.shift===shift)warning+="同班次更正。";
-          if(old.total!==x.a)warning+="往期与上次累计 "+old.total+" pcs 不一致。";
+          if((old.date!==x.date||old.shift!==shift)&&old.total!==x.a)warning+="往期与上次累计 "+old.total+" pcs 不一致。";
           if(x.total<old.total)warning+="累计数量下降！";
         }
         stage(2,"档案已核对，等待确认。");
-        if(!window.confirm(warning+"\n"+x.place+" · "+x.name+"\n发现 "+x.found+first+"\n播报 "+x.date+shift+"，累计 "+x.total+" pcs。确认保存？")){
+        if(!window.confirm(warning+"\n"+x.place+" · "+x.name+"\n发现 "+x.found+first+"\n播报 "+x.date+shift+"，持续跟踪 "+x.source+x.sourceShift+"，累计 "+x.total+" pcs。确认保存？")){
           stage(2,"已取消，未保存。");return;
         }
         sending=true;
         stage(2,"已确认，正在保存…");
-        await api({version:rows[0]?.seq||0,name:x.name,place:x.place,date:x.date,shift,source:x.source,found:x.found,first,a:x.a,b:x.b,correct:!!warning});
+        await api({version:rows[0]?.seq||0,name:x.name,place:x.place,date:x.date,shift,source:x.source,sourceShift:x.sourceShift,found:x.found,first,a:x.a,b:x.b,correct:!!warning});
         stage(3,"服务器已接收，正在回读核对…");
         const latest=await api();
         if(!active())return;

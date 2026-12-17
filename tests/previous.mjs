@@ -67,3 +67,27 @@ test("跨日跨班按交接班保存累计，跟踪只提供发现时间",()=>{
  assert.throws(()=>parsePair(hand+"\n"+next.replace("中心库","BBA")));
  assert.throws(()=>parsePair(hand+"\n"+next.replace("12月15日","2月30日")));
 });
+
+test("手动与自动取相同基数，交接、跟踪与发现分别记时",()=>{
+ const {handoverBase,shiftTotal}=Function("window",src("handover")+"\nreturn {handoverBase,shiftTotal}")({});
+ const x=parsePair(hand.replace("4521","120").replace("121pcs","20pcs")+"\n"+track.replace("12月14日夜班","12月15日白班"));
+ assert.deepEqual([x.date,x.shift,x.source,x.sourceShift,x.found],["2026-12-14","夜班","2026-12-15","白班","2026-11-13"]);
+ assert.equal(shiftTotal(handoverBase(x,x),20),120);
+ assert.equal(handoverBase(x,{date:x.source,shift:x.sourceShift}),120);
+ assert.equal(handoverBase(x,{date:x.date,shift:"白班"}),null);
+});
+test("普通盖板旧称匹配新称，刻痕独立",()=>{
+ const label="盖板划伤（普通）";
+ for(const old of ["盖板划伤普通","普通盖板划伤",label]){
+  const x=pair(hand.replace(name,old)+"\n"+track.replace(name,label),new Set([label]),Date.parse("2026-12-15T06:00Z"));
+  assert.equal(x.name,label);
+ }
+ assert.throws(()=>parsePair(hand+"\n"+track.replace(name,"盖板（刻痕）")));
+});
+test("不将未来日期默认为去年，支持明确年份与跨年核对",()=>{
+ assert.throws(()=>read(msg.replace("11月13日","12月18日")),/晚于/);
+ assert.throws(()=>read(msg.replace("12月14日","12月15日")),/晚于/);
+ assert.equal(read(msg.replace("11月13日","2025年12月18日")).found,"2025-12-18");
+ assert.equal(read(msg.replace("12月14日","1月1日").replace("11月13日","12月31日")).inferred,true);
+ assert.throws(()=>read(msg.replace("11月13日","2025年2月29日")));
+});

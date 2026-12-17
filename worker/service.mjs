@@ -233,10 +233,13 @@ async function batchJournal(request,env){
   if(user!=="宁欣"&&!(lookup&&["进博","大茹","一亮"].includes(user)))return json({error:"无档案权限"},403);
   const db=env.DB;
   await db.prepare("CREATE TABLE IF NOT EXISTS batch_journal(seq INTEGER PRIMARY KEY AUTOINCREMENT, entry TEXT NOT NULL)").run();
-  const records=(await db.prepare("SELECT seq,entry FROM batch_journal ORDER BY seq DESC").all()).results.map(r=>({...JSON.parse(r.entry),seq:r.seq}));
+  const records=(await db.prepare("SELECT seq,entry FROM batch_journal ORDER BY seq DESC").all()).results.map(r=>{
+    const item=JSON.parse(r.entry);
+    return {...item,name:journalName(item.name),seq:r.seq};
+  });
   // 录入账号只返回所选异常的在跟数据，不开放历史、修改或结案。
   if(lookup){
-    const r=records.find(x=>x.place===query.get("place")&&x.name===query.get("name"));
+    const r=records.find(x=>x.place===query.get("place")&&x.name===journalName(query.get("name")));
     if(!r||r.closed)return json(null);
     const {seq,date,shift,found,first,a,total}=r;
     return json({seq,date,shift,found,first,a,total});
@@ -253,22 +256,25 @@ async function batchJournal(request,env){
     if(!old||old.closed||records.some(r=>r.seq>old.seq&&r.id===old.id))return error("请刷新档案后结案。",409);
     entry={...old,closed:true};
   }else{
-    const {name,place,date,shift,source,found,first,a,b}=data;
+    const {place,date,shift,source,sourceShift,found,first,a,b}=data;
+    const name=journalName(data.name);
+    const today=new Date(Date.now()+28800000).toISOString().slice(0,10);
+    if(!sourceShift)return error("请刷新工作台后重新核对持续跟踪日期与班次。");
     const valid=d=>typeof d==="string"&&/^20\d\d-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().startsWith(d);
     if(typeof name!=="string"||!name.trim()||name.length>80||/[\r\n]/.test(name)||
       (name.includes("极柱")&&((name.includes("残缺")&&/探针|划痕/.test(name))||(name.includes("探针")&&name!=="极柱划痕探针")))||
-      !["中心库","BBA"].includes(place)||![date,found,source].every(valid)||found>date||source>date||
-      ![first,shift].every(v=>["白班","夜班"].includes(v))||
-      ([source,found].includes(date)&&first==="夜班"&&shift==="白班")||
+      !["中心库","BBA"].includes(place)||![date,found,source].every(valid)||found>date||found>source||date>today||source>today||
+      ![first,shift,sourceShift].every(v=>["白班","夜班"].includes(v))||
+      (first==="夜班"&&((found===date&&shift==="白班")||(found===source&&sourceShift==="白班")))||
       ![a,b,a+b].every(n=>Number.isSafeInteger(n)&&n>=0))return error("请核对类型、日期与数量，探针划痕和残缺须分开。");
     const old=records.find(r=>r.name===name&&r.place===place);
     const current=old&&!old.closed?old:null;
     const order=r=>r.date+(r.shift==="白班"?0:1);
     if(current&&(current.found!==found||current.first!==first))return error("发现日期及班次已锁定，请核对原批次。",409);
     if(old&&(order(data)<order(old)||(old.closed&&order(data)===order(old))))return error("该播报早于最新记录或已结案。",409);
-    if(current&&order(data)===order(old)&&a===old.a&&b===old.b)return error("此播报已保存。",409);
+    if(current&&order(data)===order(old)&&a===old.a&&b===old.b&&source===old.source&&sourceShift===old.sourceShift)return error("此播报已保存。",409);
     if(current&&(order(data)===order(old)||a!==old.total)&&data.correct!==true)return error("同班更正或往期数量不连续，请再次确认。",409);
-    entry={id:current?.id||crypto.randomUUID(),name,place,date,shift,source,found,first,a,b,total:a+b,closed:false};
+    entry={id:current?.id||crypto.randomUUID(),name,place,date,shift,source,sourceShift,found,first,a,b,total:a+b,closed:false};
   }
   entry.at=new Date().toISOString();
   // 比较版本与写入在同一个 SQL 语句内完成，防止两台设备同时覆盖。

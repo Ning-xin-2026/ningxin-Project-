@@ -25,7 +25,7 @@ test("档案隔离、并发版本、锁定、累计回退和结案",async()=>{
  const send=(token,data,path="/api/batch-journal")=>app.fetch(new Request("https://test.invalid"+path,{method:data?"POST":"GET",body:JSON.stringify(data),headers:{"content-type":"application/json","oai-authenticated-user-id":"user",Authorization:"Bearer "+token}}),env);
  const login=async name=>(await (await send("",{name,password:"test"},"/api/login")).json()).token;
  assert.equal((await send(await login("进博"))).status,403);
- const t=await login("宁欣"),row={name:probe,place:"中心库",date:"2026-12-14",found:"2026-11-09",source:"2026-11-09",first:"白班",shift:"白班",a:10,b:2,version:0};
+ const t=await login("宁欣"),row={name:probe,place:"中心库",date:"2026-12-14",found:"2026-11-09",source:"2026-12-14",sourceShift:"白班",first:"白班",shift:"白班",a:10,b:2,version:0};
  const post=async o=>(await send(t,{...row,...o})).status;
  assert.equal(await post({name:mixed}),400);
  assert.deepEqual((await Promise.all([post({}),post({})])).sort(),[200,409]);
@@ -45,5 +45,15 @@ test("档案隔离、并发版本、锁定、累计回退和结案",async()=>{
  assert.equal(await (await lookup()).json(),null);
  assert.equal(await post({version:4}),409);
  assert.deepEqual((await (await send(t)).json()).map(r=>r.total),[11,12,11,12]);
+ assert.equal(await post({version:4,name:"普通盖板划伤",source:"2026-12-15",sourceShift:"夜班"}),200);
+ const latest=(await (await send(t)).json())[0];
+ assert.deepEqual([latest.name,latest.date,latest.source,latest.sourceShift,latest.found],["盖板划伤（普通）","2026-12-14","2026-12-15","夜班","2026-11-09"]);
+ const old=JSON.stringify({...latest,name:"盖板划伤普通"});
+ db.prepare("UPDATE batch_journal SET entry=? WHERE seq=5").run(old);
+ const alias=await send(editor,undefined,"/api/batch-journal?"+new URLSearchParams({name:"盖板划伤（普通）",place:row.place}));
+ assert.equal((await alias.json()).total,12);
+ assert.equal(db.prepare("SELECT entry FROM batch_journal WHERE seq=5").get().entry,old);
+ for(const bad of [{date:"2099-12-31"},{source:"2099-01-01"},{source:"2026-11-08"},{source:"2026-02-30"},{sourceShift:""}])
+   assert.equal(await post({version:5,...bad}),400);
  db.close();
 });

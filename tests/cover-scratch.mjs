@@ -10,7 +10,7 @@ const {damageTitle,damageDetail,validRound,seedItems}=Function(
 )();
 test("盖板划伤保留旧编号，刻痕独立计数并通过提交校验",()=>{
   assert.deepEqual([1,2,3].map(type=>damageTitle(type,26)),
-    ["26.1 普通盖板划伤","26.2 盖板划伤（太阳纹）","26.3 盖板（刻痕）"]);
+    ["26.1 盖板划伤（普通）","26.2 盖板划伤（太阳纹）","26.3 盖板（刻痕）"]);
   const counts=Array(seedItems.length).fill(0);
   counts[25]=4;
   const round={counts,codes:{26:["A","B","C"]},damageTypes:{"code:A":1,"code:B":2,"code:C":3}};

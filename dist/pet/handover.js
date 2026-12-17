@@ -146,7 +146,7 @@ window.openHandover=async function(host,tracking=false,prior){
       firstShift.value=automatic?"":shift.value;
     }
     // 只匹配当前地点、细分类的最新未结案记录。不把本班累计再次计入往期。
-    // TODO(batch-autofill) 暂缓。生成播报不会更新档案，恢复时核对跨班漏报和同班更正，保留手动入口。
+    // 生成播报只读取档案，确认保存仍在第五栏完成。
     async function lookup(recheck=false){
       const id=++requestId;
       const {date:day,shift:work}=reportShift(Date.now(),shift.value);
@@ -166,8 +166,10 @@ window.openHandover=async function(host,tracking=false,prior){
           note.textContent="档案晚于所选班次，请核对班次或手动填写。";return false;
         }
         const same=r.date===day&&r.shift===work;
+        const base=handoverBase(r,{date:day,shift:work});
+        if(base===null){note.textContent="档案数量无效，请手动核对。";return false}
         first.value=r.found;firstShift.value=r.first;
-        previous.value=same?r.a:r.total;
+        previous.value=String(base);
         matched=r.seq;
         note.textContent="来源："+r.date+r.shift+(same?" · 已扣除本班新增":" · 上次累计，请核对");
         if(recheck&&old!==matched){note.textContent+="。档案有更新，请核对后重新生成。";return false}
@@ -211,9 +213,16 @@ window.openHandover=async function(host,tracking=false,prior){
       place.value=prior.place;
       picker(select);
       if(counts.has(prior.name)){
-        select.value=prior.name;first.value=prior.found;
-        firstShift.value=prior.first.slice(-2);previous.value=prior.total;
-        note.textContent="已带入对班播报 · "+prior.day+"，可手动核对修改。";
+        select.value=prior.name;
+        const info=reportShift(Date.now(),shift.value);
+        const base=handoverBase(prior,info);
+        if(base===null)note.textContent="播报晚于所选班次或数量无效，未带入，请核对。";
+        else{
+          first.value=prior.found;
+          firstShift.value=prior.first.slice(-2);previous.value=String(base);
+          const same=prior.date===info.date&&prior.shift===info.shift;
+          note.textContent=prior.day+(same?" · 同班重报，已带入班前数量 ":" · 已带入上班累计 ")+base+" pcs，可手动更正。";
+        }
       }else note.textContent="本期未找到「"+prior.name+"」，未带入往期数量。";
     }
     const priorHint=note.textContent;
