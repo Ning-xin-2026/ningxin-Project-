@@ -27,7 +27,9 @@ const bucket={
 };
 // 本机测试账号使用临时密码，生产凭据不随源码分发。
 // 与托管端共用 SQLite 事务和归档 SQL；只在本地测试库首次启动时建表。
-const sqlite=new DatabaseSync(path.join(dir,"quality.sqlite"));
+const mysqlConfig=process.env.QUALITY_MYSQL_CONFIG;
+const sqlite=mysqlConfig?null:new DatabaseSync(path.join(dir,"quality.sqlite"));
+if(!mysqlConfig){
 if(!sqlite.prepare("SELECT 1 FROM sqlite_master WHERE name='live_rounds'").get()){
   sqlite.exec("BEGIN");
   try{sqlite.exec(read("drizzle/0000_day_archive.sql"));sqlite.exec("COMMIT");}
@@ -40,6 +42,7 @@ for(const [object,file] of [["live_code_lookup","0002_barcode_lookup"],["quality
   sqlite.exec("BEGIN IMMEDIATE");
   try{sqlite.exec(read("drizzle/"+file+".sql"));sqlite.exec("COMMIT");}
   catch(error){sqlite.exec("ROLLBACK");throw error;}
+}
 }
 const db={
   prepare(sql){
@@ -55,7 +58,11 @@ const db={
   }
 };
 const env={ROUND_VIEW_BOARD_PASSWORD:process.env.ROUND_VIEW_BOARD_PASSWORD,ROUND_VIEW_TABLES_PASSWORD:process.env.ROUND_VIEW_TABLES_PASSWORD,DB:db,BUCKET:bucket,ROUND_SESSION_SECRET:process.env.ROUND_SESSION_SECRET};
-env.fishRead=sql=>fishRead(path.join(dir,"quality.sqlite"),sql);
+if(mysqlConfig){
+  const {mysqlStore}=await import("./mysql-store.mjs");
+  env.DB=await mysqlStore(JSON.parse(fs.readFileSync(mysqlConfig,"utf8")));
+  env.fishRead=env.DB.fishRead;
+}else env.fishRead=sql=>fishRead(path.join(dir,"quality.sqlite"),sql);
 const pwd=process.env.QUALITY_TRIAL_PASSWORD;
 for(const key of ["ROUND_ADMIN_PASSWORD","ROUND_EDITOR_Y_PASSWORD","ROUND_EDITOR_R_PASSWORD","ROUND_EDITOR_J_PASSWORD"])env[key]=process.env[key] || pwd;
 const mime={html:"text/html; charset=utf-8",js:"text/javascript",css:"text/css",png:"image/png",jpg:"image/jpeg",webp:"image/webp",svg:"image/svg+xml"};
