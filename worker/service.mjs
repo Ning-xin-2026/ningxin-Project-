@@ -225,6 +225,10 @@ async function fishChat(request,env){
 
 // batch-ledger-start
 // 单独保存已确认的结构化播报。每次追加，旧版保留，绝不回写轮次。
+// 读取时兼容旧名称，不修改历史档案。
+function journalName(name){
+  return ["普通盖板划伤","盖板划伤普通","盖板划伤(普通)"].includes(name)?"盖板划伤（普通）":name;
+}
 async function batchJournal(request,env){
   const session=await auth(new Request(request.url,{headers:request.headers}),env,"/api/session");
   const user=session.ok?(await session.json()).name:"";
