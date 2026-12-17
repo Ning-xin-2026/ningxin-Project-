@@ -54,3 +54,27 @@ test("北京时间跨零点，今日归档、本期、缺码、重复与删除�
   assert.ok(res.day.scans.some(r=>r[0]==="TODAYCODE"));
   assert.ok(JSON.stringify(requests.at(-1)).includes("TODAYCODE"));
 });
+test("近七天位置含未标、跨归档、排除删除及线状，范围查询只传汇总",async()=>{
+ const now=Date.now(),token=await login("宁欣");
+ const record=(codes,positions)=>JSON.stringify({time:now,counts:[...Array(13).fill(0),codes.length],codes:{14:codes},positions,damageTypes:Object.fromEntries(codes.map(c=>["code:"+c,c==="LINE"?2:1]))});
+ db.prepare("INSERT INTO closed_logs VALUES(?,?,?)").run("prev","D",record(["PA","PB"],{"code:PA":"上","code:PB":"下"}));
+ db.prepare("INSERT INTO live_rounds VALUES(?,?,?)").run("live","V",record(["POINT_PRIVATE","PN","LINE"],{"code:POINT_PRIVATE":"中","code:LINE":"上"}));
+ const q={question:"查数据库过去七天点状破损上中下占比",search:true,think:true};
+ const r=await (await send(token,q)).json();
+ assert.match(r.answer,/点状破损 4 件/);
+ for(const p of ["上","中","下","未标"])assert.ok(r.answer.includes(p+" 1（25.00%）"));
+ const prompt=JSON.stringify(requests.at(-1));
+ assert.ok(prompt.includes("未标")&&!prompt.includes("POINT_PRIVATE"));
+ const count=requests.length;
+ assert.match((await (await send(token,{...q,think:false})).json()).answer,/点状破损 4 件/);
+ assert.equal(requests.length,count);
+ assert.equal((await send(await login("进博"),q)).status,403);
+});
+test("历史窗口按北京时间区分自然日、滚动小时和明确日期",()=>{
+ const range=Function(code.slice(code.indexOf("function fishRange("),code.indexOf("async function fishRangeReport"))+"return fishRange")();
+ const now=Date.parse("2026-12-17T10:50:00+08:00");
+ for(const q of ["过去七天","近7天","最近一周","12月11日至12月17日","2026-12-11至2026-12-17"])assert.equal(range(q,now).start,Date.parse("2026-12-11T00:00:00+08:00"));
+ assert.equal(range("过去168小时",now).start,now-168*3600000);
+ assert.equal(range("昨天",now).end,Date.parse("2026-12-17T00:00:00+08:00")-1);
+ assert.ok(range("2月30日至3月1日",now).error);
+});

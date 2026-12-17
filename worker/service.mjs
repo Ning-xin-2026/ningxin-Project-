@@ -156,6 +156,83 @@ function fishDayContext(day,question){
   if(JSON.stringify(data).length>95000)return {北京时间:day.summary,小项:day.items,说明:"明细较多，已附完整清单，本次模型仅收到汇总。"};
   return data;
 }
+// 日期范围由服务器解析，固定只读查询覆盖本期及归档。传给模型的只有汇总。
+function fishRange(question,now=Date.now()){
+  const day=86400000,offset=28800000,today=Math.floor((now+offset)/day)*day-offset;
+  const q=question.normalize("NFKC").replace(/\s/g,"");
+  const yesterday=/昨天|昨日/.test(q);
+  const week=/(?:近|过去|最近)(?:一|1)?周/.test(q);
+  const m=q.match(/(?:最近|过去|近|前)([0-9]+|[一二两三四五六七八九十]+)(天|日|小时)/);
+  const point=/点状破损|破损.{0,6}点状|点状.{0,6}(?:位置|上中下|绝缘膜破损)|14\.1(?!\d)/.test(q);
+  const span=q.match(/(20\d\d[-年])?(\d{1,2})[月-](\d{1,2})日?(?:到|至|~|—|-)(20\d\d[-年])?(?:(\d{1,2})[月-])?(\d{1,2})日?/);
+  if(!m&&!yesterday&&!week&&!span&&!/本月|这个月/.test(q)&&!(point&&/今天|今日|当天/.test(q)))return null;
+  const dt=new Date(today+offset),year=dt.getUTCFullYear();
+  let start=today,end=now;
+  if(span){
+    const parse=(y,m,d)=>{
+      const t=Date.UTC(y,m-1,d),v=new Date(t);
+      if(v.getUTCMonth()!==m-1||v.getUTCDate()!==Number(d))return NaN;
+      return t-offset;
+    };
+    const y=Number(span[1]?.slice(0,4)||year);
+    start=parse(y,span[2],span[3]);
+    const last=parse(Number(span[4]?.slice(0,4)||y),span[5]||span[2],span[6]);
+    if(!Number.isFinite(start+last)||last<start||last>today)return {error:"请核对起止日期，跨年时请写明两端年份。"};
+    end=Math.min(last+day-1,now);
+  }else if(m||week){
+    const digit=x=>"零一二三四五六七八九".indexOf(x);
+    const n=m?m[1].replace("两","二"):"7";
+    const [a,b]=n.split("十");
+    const count=/^\d+$/.test(n)?Number(n):/^[一二三四五六七八九]?十[一二三四五六七八九]?$/.test(n)?(a?digit(a):1)*10+(b?digit(b):0):digit(n);
+    if(count<1)return {error:"请写明天数，如过去7天。"};
+    start=m?.[2]==="小时"?now-count*3600000:today-(count-1)*day;
+  }else if(yesterday){start=today-day;end=today-1}
+  else if(/本月|这个月/.test(q))start=Date.UTC(year,dt.getUTCMonth(),1)-offset;
+  if(!Number.isFinite(start)||end-start>366*day)return {error:"请分段查询，每次最多 366 天。"};
+  return {start,end,point};
+}
+async function fishRangeReport(db,items,{start,end,point}){
+  const stamp=t=>new Date(t+28800000).toISOString().slice(0,16).replace("T"," ");
+  const result=await db.prepare(`SELECT id,payload FROM (
+    SELECT id,payload FROM live_rounds UNION ALL SELECT id,payload FROM closed_logs
+  ) WHERE coalesce(json_extract(payload,'$.deleted'),0)=0 AND json_extract(payload,'$.time') BETWEEN ? AND ?`).bind(start,end).all();
+  const totals=new Map(),days=new Map(),seen=new Set();
+  const fresh=()=>({件数:0,点状:0,上:0,中:0,下:0,未标:0});
+  const all=fresh(),parts=new Map();
+  for(let t=Math.floor((start+28800000)/86400000)*86400000-28800000;t<=end;t+=86400000)days.set(stamp(t).slice(0,10),fresh());
+  for(const {id,payload} of result.results){
+    if(seen.has(id))continue;
+    seen.add(id);
+    const r=JSON.parse(payload),d=days.get(stamp(r.time).slice(0,10));
+    for(const [i,n] of r.counts.entries()){
+      if(!n)continue;
+      const k=i+1,label=k+". "+(r.labels?.[k]||items.find(x=>x.id===k)?.name||"未知");
+      totals.set(label,(totals.get(label)||0)+n);
+      d.件数+=n;all.件数+=n;
+      for(const code of r.codes?.[k]||[]){
+        const key="code:"+code,kind=r.damageTypes?.[key],sub=subtypeNames[k]?.[kind-1];
+        if(sub)parts.set(label+" · "+sub,(parts.get(label+" · "+sub)||0)+1);
+        if(k!==14||kind!==1)continue;
+        const pos=r.positions?.[key],p=["上","中","下"].includes(pos)?pos:"未标";
+        for(const row of [all,d]){row.点状++;row[p]++}
+      }
+    }
+  }
+  const sorted=m=>[...m].sort((a,b)=>b[1]-a[1]);
+  const range=stamp(start)+" 至 "+stamp(end);
+  const facts={北京时间:range,口径:"首次保存时间，本期和归档，点状含未标位置，不含已删除",轮次:seen.size,合计:all,小项:sorted(totals),细类:sorted(parts),每日:[...days]};
+  const posText=row=>["上","中","下","未标"].map(p=>p+" "+row[p]+(row.点状?"（"+(row[p]*100/row.点状).toFixed(2)+"%）":"")).join(" · ");
+  const lines=[range+"（北京时间）","按轮次首次保存时间，含本期和归档。"];
+  if(point){
+    lines.push("点状破损 "+all.点状+" 件，分母含未标位置。",posText(all));
+    for(const [date,r] of days)lines.push(date+"　"+r.点状+" 件"+(r.点状?"\n"+posText(r):""));
+  }else{
+    lines.push("共 "+seen.size+" 轮，"+all.件数+" 件。",...facts.小项.map(([name,n])=>name+"　"+n+" 件"));
+    if(all.点状)lines.push("点状破损 "+all.点状+" 件",posText(all));
+  }
+  return {facts,text:lines.join("\n")};
+}
+
 async function fishChat(request,env){
   const session=await auth(new Request(request.url,{headers:request.headers}),env,"/api/session");
   if(!session.ok||(await session.json()).name!=="宁欣")return json({error:"仅宁欣可用"},403);
@@ -163,12 +240,23 @@ async function fishChat(request,env){
   let body;
   try{body=await request.json()}catch{return json({},400)}
   if(!body||typeof body!=="object")return json({},400);
+  let report=null;
+  if(body.search===true&&typeof body.question==="string"&&body.question.length<=1200&&!body.action){
+    const range=fishRange(body.question);
+    if(range?.error)return json({error:range.error},400);
+    if(range){
+      try{report=await fishRangeReport(env.DB,(await readCatalog(env.BUCKET)).items,range)}
+      catch{return json({error:"历史数据查询失败，请稍后重试。"},503)}
+      if(fishBusy||!body.think)return json({answer:report.text});
+    }
+  }
   if(fishBusy)return json({error:"有问题正在处理，请稍后再试。"},429);
   fishBusy=true;
   try{
     const previous=await env.BUCKET.get(fishKeyPath);
     if(body.action==="status")return json({ready:!!previous});
     const configuring=body.action==="connect";
+    if(report&&!previous)return json({answer:report.text});
     if(!configuring&&!previous)return json({error:"请在左上角菜单中连接 DeepSeek。"},428);
     const enc=new TextEncoder();
     const material=await crypto.subtle.digest("SHA-256",enc.encode("fish-chat-v1:"+env.ROUND_SESSION_SECRET));
@@ -189,7 +277,10 @@ async function fishChat(request,env){
       for(const m of history)if(["assistant","user"].includes(m?.role)&&typeof m.content==="string")messages.push({role:m.role,content:m.content.slice(0,1600)});
       if([body.question,...messages.map(m=>m.content)].some(x=>/sk-[a-zA-Z0-9_-]{16,}/.test(x)))return json({error:"请勿在对话中填写密钥。"},400);
       let facts=null;
-      if(body.search===true){
+      if(report){
+        facts=report.facts;
+        messages.push({role:"system",content:"工作台将直接展示数据库数字。只对时间范围内的汇总作简短解读，不推断缺失数据、生产量或原因。"});
+      }else if(body.search===true){
         const items=(await readCatalog(env.BUCKET)).items;
         const wantsDay=/今[天日早晚]|当天|今日|今天/.test(body.question) ||
           (!/本期|昨天|昨日|往期|历史|上期/.test(body.question) &&
@@ -204,23 +295,24 @@ async function fishChat(request,env){
       messages.push({role:"user",content:JSON.stringify({问题:body.question,工作台查询:facts})});
     }else messages.push({role:"user",content:"仅回复 OK"});
     // 模型超时或余额不足时仍可核对数据库原始清单。
-    const fallback=()=>json({day,answer:"DeepSeek 暂未返回分析。下方是工作台直接查询的今日记录。"});
+    const fallback=()=>report?json({answer:report.text}):json({day,answer:"DeepSeek 暂未返回分析。下方是工作台直接查询的今日记录。"});
     let res;
     try{res=await fetch("https://api.deepseek.com/chat/completions",{method:"POST",redirect:"error",signal:AbortSignal.timeout(45000),
       headers:{"Content-Type":"application/json",Authorization:"Bearer "+secret},
-      body:JSON.stringify({model:"deepseek-flash",messages,thinking:{type:!configuring&&body.think?"enabled":"disabled"},max_tokens:configuring?12:2500})});}catch(err){if(day)return fallback();throw err}
-    if(day&&!res.ok)return fallback();
+      body:JSON.stringify({model:"deepseek-flash",messages,thinking:{type:!configuring&&body.think?"enabled":"disabled"},max_tokens:configuring?12:2500})});}catch(err){if(day||report)return fallback();throw err}
+    if((day||report)&&!res.ok)return fallback();
     if(!res.ok)return json({error:({401:"密钥无效，请更换。",402:"DeepSeek 余额不足。",429:"请求过于频繁，请稍后再试。"})[res.status]||"DeepSeek 暂时不可用。"},502);
     const answer=(await res.json()).choices?.[0]?.message?.content?.trim();
-    if(day&&!answer)return fallback();
+    if((day||report)&&!answer)return fallback();
     if(!answer)return json({error:"未收到完整回复，请重试。"},502);
+    if(report)return json({answer:report.text+"\n\nDeepSeek 分析\n"+answer});
     if(!configuring)return json({answer,day});
     // 先用无业务数据的短消息试连，成功后才替换加密凭据。
     const iv=crypto.getRandomValues(new Uint8Array(12));
     const data=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,enc.encode(secret));
     const ok=await env.BUCKET.put(fishKeyPath,JSON.stringify({iv:[...iv],data:[...new Uint8Array(data)]}),{onlyIf:previous?{etagMatches:previous.etag}:{etagDoesNotMatch:"*"}});
     return ok?json({ready:true}):json({error:"配置冲突，请重试。"},409);
-  }catch{return json({error:"连接或查询失败，请稍后重试。"},503)}
+  }catch{if(report)return json({answer:report.text});return json({error:"连接或查询失败，请稍后重试。"},503)}
   finally{fishBusy=false}
 }
 
