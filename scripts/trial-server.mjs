@@ -32,6 +32,14 @@ if(!sqlite.prepare("SELECT 1 FROM sqlite_master WHERE name='live_rounds'").get()
   try{sqlite.exec(read("drizzle/0000_day_archive.sql"));sqlite.exec("COMMIT");}
   catch(error){sqlite.exec("ROLLBACK");throw error;}
 }
+// 已上线的数据库已有查重索引。新装或旧版升级时仅补齐缺失的结构。
+sqlite.exec("PRAGMA busy_timeout=5000");
+for(const [object,file] of [["live_code_lookup","0002_barcode_lookup"],["quality_capture_round","0003_round_history"]]){
+  if(sqlite.prepare("SELECT 1 FROM sqlite_master WHERE name=?").get(object))continue;
+  sqlite.exec("BEGIN IMMEDIATE");
+  try{sqlite.exec(read("drizzle/"+file+".sql"));sqlite.exec("COMMIT");}
+  catch(error){sqlite.exec("ROLLBACK");throw error;}
+}
 const db={
   prepare(sql){
     const stmt=sqlite.prepare(sql);

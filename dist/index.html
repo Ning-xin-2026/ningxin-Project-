@@ -17,6 +17,14 @@
       .overkillTotals div{display:flex;justify-content:space-between;align-items:center;padding:10px 0}
       .overkillTotals div+div{border-top:1px solid #29436330}
       .overkillTotals strong{font-size:21px;font-variant-numeric:tabular-nums}
+      .periodAlert:not([hidden]){display:block;background:#fff3d8eF;color:#663904;padding:12px 15px;border:1px solid #e7bc6f;border-radius:14px;line-height:1.6;text-shadow:none}
+      #roundHistory{width:min(92vw,540px);max-height:84dvh;overflow:auto;box-sizing:border-box;border:1px solid #fff9;border-radius:22px;background:#f6f9fffa;color:#132e46;padding:18px;text-shadow:none}
+      #roundHistory::backdrop{background:#07192b88}
+      #roundHistory .row{position:sticky;top:-18px;background:#f6f9ff;padding:8px 0;display:flex;align-items:center;justify-content:space-between}
+      #roundHistory button,#openHistory,.historyLink{border-radius:12px;padding:10px 14px;background:#163652;color:white;border:0;line-height:1.5;font-size:15px;cursor:pointer}
+      #historyBody button{display:block;text-align:left;width:100%;margin:8px 0}
+      #historyBody pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:14px;padding:10px;background:#e6eef7;border-radius:10px;max-height:26vh;overflow:auto}
+      #historyBody button.restoreAction{background:#8c301f}
     </style>
 </head>
   <body>
@@ -52,8 +60,10 @@
 <!-- updates-start -->
     <nav id="releaseNav" aria-label="更新记录">
       <details>
-        <summary><b>更新记录</b><time datetime="2026-12-17">12.17</time><span>盖板划伤分类与交接班核对</span></summary>
+        <summary><b>更新记录</b><time datetime="2026-12-17">12.17</time><span>条码查重、跨班提醒与单轮回档</span></summary>
         <ol>
+          <li><time datetime="2026-12-17">12.17</time><div><strong>单轮回档</strong><p>宁欣可在修改不良里查看本期修改、删除前的版本，核对后恢复。已归档轮次不会回到本期。</p></div></li>
+          <li><time datetime="2026-12-17">12.17</time><div><strong>扫码与交接班</strong><p>产品码统一大写查重。播报保留年份，跨班未归档时提醒核对，不自动清零。</p></div></li>
           <li><time datetime="2026-12-17">12.17</time><div><strong>盖板划伤分类</strong><p>26.1 盖板划伤（普通）、26.2 盖板划伤（太阳纹）、26.3 盖板（刻痕）。旧播报中的普通划伤仍可识别。</p></div></li>
           <li><time datetime="2026-12-17">12.17</time><div><strong>同班重报去重</strong><p>同班带入取班前数量，换班后取上一班累计。生成前请核对当班数量。</p></div></li>
           <li><time datetime="2026-12-17">12.17</time><div><strong>播报日期与档案</strong><p>交接班、持续跟踪和首次发现分别记日期与班次。跨年时请核对年份，日期有歧义时可补写年份。</p></div></li>
@@ -118,6 +128,7 @@
       </section>
       <!-- 工作台三个功能入口 -->
       <section id="home" hidden>
+        <p class="periodAlert" id="periodAlert" hidden role="status"></p>
         <div class="cover">
           <div>
             <p>品质管理</p>
@@ -339,6 +350,11 @@
           </div>
           <small id="syncNotice" role="status"></small>
           <p id="recordNotice" role="status"></p>
+          <button id="openHistory" type="button" hidden>本期单轮回档 · 含已删除</button>
+          <dialog id="roundHistory" aria-labelledby="historyTitle">
+            <div class="row"><h2 id="historyTitle">本期单轮回档</h2><button id="closeHistory" type="button">关闭</button></div>
+            <p id="historyStatus" role="status"></p><div id="historyBody"></div>
+          </dialog>
           <div id="list"></div>
         </section>
       </section>
@@ -349,23 +365,23 @@
     <script src="js/catalog-seed.js?v=cover4"></script>
     <script src="js/state.js?v=overkill1"></script>
     <script src="js/entry.js?v=pole-grade-1"></script>
-    <script src="js/shared.js?v=overkill1"></script>
+    <script src="js/shared.js?v=period2"></script>
     <script src="js/dashboard.js?v=overkill1"></script>
     <script src="js/navigation.js?v=draft-lease"></script>
     <script src="js/damage.js?v=pit3-1"></script>
-    <script src="js/scanner.js?v=audit-camera-2"></script>
+    <script src="js/scanner.js?v=upper1"></script>
     <script src="js/tables.js?v=pit3-1"></script>
     <script src="js/catalog.js?v=rings-1"></script>
     <script src="js/shell-audit.js?v=full-audit-1"></script>
     <script src="js/router.js?v=fish3"></script>
-    <script src="js/records.js?v=overkill1"></script>
+    <script src="js/records.js?v=history1"></script>
     <script src="js/end-day.js"></script>
     <script src="js/main.js?v=draft-lease"></script>
     <script defer src="js/updates.js?v=visible2"></script><!-- pet-start -->
     <link rel="stylesheet" href="pet/workbench.css?v=fish3" />
     <script defer src="pet/pet.js?v=pet1" data-size="104" data-bottom="74" data-paused></script>
     <link rel="stylesheet" href="pet/handover.css?v=1" />
-    <script defer src="pet/handover.js?v=6"></script>
+    <script defer src="pet/handover.js?v=7"></script>
     <link rel="stylesheet" href="pet/inspection.css?v=1" />
     <script defer src="pet/inspection.js?v=1"></script>
     <script defer src="pet/previous.js?v=5"></script>

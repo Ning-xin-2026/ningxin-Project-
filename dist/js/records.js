@@ -116,6 +116,7 @@ function enableDeleteSwipe(row, front) {
 
 // 按时间列出本机轮次，并依据当前身份生成操作入口。
 function renderRecords() {
+  el("openHistory").hidden=!canDelete();
   const list = el("list");
   list.replaceChildren();
   try {
@@ -178,6 +179,12 @@ function renderRecords() {
         // 支持轻点展开后的删除，作为手势操作的等价入口。
         const inlineDelete = boardNode("button","删除此轮","removeRound");
         inlineDelete.onclick = remove.onclick;
+        if(r.revision){
+          const history=boardNode("button","查看历史版本","historyLink");
+          history.type="button";
+          history.onclick=()=>openRoundHistory(r.id);
+          details.append(history);
+        }
         details.append(inlineDelete);
         front.append(details);
         row.append(remove, front);
@@ -282,3 +289,83 @@ el("submit").onclick = async () => {
     el("status").textContent=error.message||"未能同步，请重试";
   }finally{button.disabled=false;}
 };
+
+// 版本列表仅加载摘要。选定后再取快照及当前版本，回档只提交版本标识。
+const historyDialog=el("roundHistory");
+let historyRequest=0;
+el("openHistory").onclick=()=>openRoundHistory();
+el("closeHistory").onclick=()=>historyDialog.close();
+historyDialog.onclose=()=>{
+  historyRequest++;
+  el("historyBody").replaceChildren();
+  el("historyStatus").textContent="";
+};
+window.addEventListener("hashchange",()=>{if(historyDialog.open)historyDialog.close()});
+function describeSnapshot(r){
+  if(r.deleted)return "本轮目前已删除";
+  const over=roundOverkill(r);
+  const lines=[clockFormat.format(r.time)+" · "+r.person+" · "+sum(r.counts)+" 件",
+    "蓝膜过杀 "+(over.film??"未填")+" · 壳体过杀 "+(over.shell??"未填")];
+  r.counts.forEach((n,i)=>{
+    if(!n)return;
+    const id=i+1,codes=r.codes?.[id]||[];
+    lines.push(id+". "+itemName(id,r)+"  "+n+" 件");
+    if(n>codes.length)lines.push("未知 "+(n-codes.length)+" 件");
+    for(const code of codes){
+      const k="code:"+code;
+      lines.push([code,subtypeNames[id]?.[(r.damageTypes?.[k]||0)-1],r.positions?.[k]].filter(Boolean).join(" "));
+    }
+  });
+  if(r.note)lines.push("备注："+r.note);
+  return lines.join("\n");
+}
+async function openRoundHistory(id="",seq=0){
+  if(!canDelete()||el("records").hidden)return;
+  const version=++historyRequest,token=sessionStorage.getItem(tokenKey);
+  const current=()=>version===historyRequest&&historyDialog.open&&canDelete()&&sessionStorage.getItem(tokenKey)===token;
+  const body=el("historyBody"),status=el("historyStatus");
+  function action(label,fn,style){
+    const b=boardNode("button",label,style);
+    b.type="button";b.onclick=()=>fn(b);body.append(b);
+  }
+  async function request(params,data){
+    const response=await fetch("/api/round-history?"+new URLSearchParams(params),{
+      method:data?"POST":"GET",cache:"no-store",body:data?JSON.stringify(data):undefined,
+      headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"}});
+    const result=await response.json().catch(()=>null);
+    if(!response.ok||!result)throw Error(result?.message||"请求未确认，请刷新轮次后核对。");
+    return result;
+  }
+  if(!historyDialog.open)historyDialog.showModal();
+  body.replaceChildren();status.textContent="正在读取本期版本…";
+  try{
+    const result=await request(seq?{seq}:{id});
+    if(!current())return;
+    if(!seq){
+      status.textContent=result.length?"请选择要核对的旧版本。仅显示功能上线后本期的修改、删除及回档记录。":"暂无可恢复版本。首次修改或删除时自动留存。";
+      for(const h of result)action("#"+h.seq+" · "+h.actor+" "+h.action+"前 · "+clockFormat.format(h.at)+"\n原轮次 "+clockFormat.format(h.time)+" · "+h.person+" · "+h.pieces+" 件"+(h.deleted?" · 已删除":""),()=>openRoundHistory(id,h.seq));
+      return;
+    }
+    const {snapshot,current:before,base}=result;
+    status.textContent="版本 #"+seq+" · 仅影响本轮。请核对数量、条码和备注。";
+    action("返回版本列表",()=>openRoundHistory(id));
+    for(const [title,r] of [["当前记录",before],["恢复后",snapshot]])
+      body.append(boardNode("strong",title),boardNode("pre",describeSnapshot(r)));
+    action("恢复此版本",async b=>{
+      if(!current()||b.disabled||!confirm("确认将 "+clockFormat.format(snapshot.time)+" 的轮次恢复为 "+sum(snapshot.counts)+" 件？本期汇总将同步更新。"))return;
+      b.disabled=true;
+      try{
+        const restored=await request({},{seq,base,confirm:true});
+        if(!canDelete()||sessionStorage.getItem(tokenKey)!==token)return;
+        if(current())historyDialog.close();
+        refreshSequence++;
+        sharedRows.set(rowPrefix+restored.id,JSON.stringify(restored));
+        el("recordNotice").textContent="已恢复版本 #"+seq+"，本轮 "+sum(restored.counts)+" 件。";
+        renderRecords();await refreshShared();
+      }catch(e){
+        if(current()){status.textContent=e.message+" 请返回列表重新核对。";historyDialog.scrollTop=0;}
+      }
+    },"restoreAction");
+    historyDialog.scrollTop=0;
+  }catch(e){if(current())status.textContent=e.message}
+}

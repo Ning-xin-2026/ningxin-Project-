@@ -79,6 +79,7 @@ async function refreshShared() {
     if (sequence !== refreshSequence || username !== identity) return;
     sharedRows = new Map(rows.map(r => [rowPrefix+r.id, r.deleted ? null : JSON.stringify(r)]));
     showBatchNotice(rows);
+    updatePeriodAlert(rows);
     el("syncNotice").textContent = "共享记录已更新。Excel 包含已同步轮次。";
     if (!el("records").hidden) renderRecords();
     if (!el("board").hidden) renderBoard();
@@ -151,4 +152,20 @@ async function writeShared(id, record, revision, operation) {
   refreshSequence++;
   sharedRows.set(rowPrefix+id,result.deleted?null:JSON.stringify(result));
   return result;
+}
+
+// 用首次保存时间提示可能混班的轮次。重叠时段按所选班次判断，不代替人工归档。
+function periodWarning(rows,info){
+  const night=info.shift==="夜班";
+  const start=Date.parse(info.date+(night?"T20:00:00+08:00":"T08:00:00+08:00"));
+  const outside=rows.filter(r=>!r.deleted&&!r.archived&&Number.isFinite(r.time)&&
+    (r.time<start||r.time>=start+13*3600000));
+  if(!outside.length)return "";
+  const pieces=outside.reduce((n,r)=>n+r.counts.reduce((a,b)=>a+b,0),0);
+  return "跨班提醒：本期有 "+outside.length+" 轮（"+pieces+" 件）保存于所选班次之外，仍计入本期。请核对是否需要先结束上一班不良。";
+}
+function updatePeriodAlert(rows){
+  const box=el("periodAlert");
+  box.textContent=canWrite()&&typeof reportShift==="function"?periodWarning(rows,reportShift(Date.now())):"";
+  box.hidden=!box.textContent;
 }

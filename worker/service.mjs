@@ -67,6 +67,7 @@ export default {async fetch(request,env){
     if(path!==allowed && !canExport)return json({},403);
     }
   }
+  if(path==="/api/round-history")return roundHistory(request,env);
   if(path==="/api/barcode-check")return checkBarcodes(request,env);
   if(path==="/api/end-day")return endDay(request,env);
   if(path==="/api/catalog")return catalogApi(request,env);

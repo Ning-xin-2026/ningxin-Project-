@@ -321,7 +321,7 @@ function reportInvalidCode(){
  void acknowledgeScan(false,false,true);
 }
 async function recordScannedCode(raw){
-  const code=raw.trim();
+  const code=raw.trim().toUpperCase();
   if(!code || !canWrite() || classifyDialog.open || el("deleteDialog").open)return;
   if(!requireSeverity())return;
   if(!isProductCode(code) && !(scanLookup && codeOwners(code).length)){reportInvalidCode();return;}
@@ -345,7 +345,7 @@ async function recordScannedCode(raw){
 
 // 扫码枪和相机共用计数入口；先检查整轮归属，再处理同项重复。
 function countCode(raw, {batch = false, position = selectedPosition} = {}) {
-  const code = raw.trim();
+  const code = raw.trim().toUpperCase();
   if (!code || (!scanLookup && !scanItemAvailable(scanId)) || !canWrite() || classifyDialog.open || el("deleteDialog").open) return;
   if (editing && !batch && (scanLookup || codeOwners(code).length)) {
     locatedCode = code;
@@ -393,7 +393,7 @@ function countCode(raw, {batch = false, position = selectedPosition} = {}) {
 
 // 产品码在复制时可能丢掉换行。只有整段符合 24 位产品码格式才按长度拆分。
 function splitManualCodes(text) {
-  return text.trim().split(/[\s,，;；、]+/u).filter(Boolean).flatMap(part => {
+  return text.trim().toUpperCase().split(/[\s,，;；、]+/u).filter(Boolean).flatMap(part => {
     if (/^(?:0ZZ[A-Z0-9]{21}){2,}$/i.test(part)) {
       return part.match(/.{24}/g);
     }

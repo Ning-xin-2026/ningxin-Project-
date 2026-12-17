@@ -31,6 +31,7 @@ for(const [table,migration] of [
   ["live_rounds","0000_day_archive"],
   ["round_revisions","0001_round_revisions"],
   ["live_code_lookup","0002_barcode_lookup"],
+  ["quality_capture_round","0003_round_history"],
 ]){
   if(sqlite.prepare("SELECT 1 FROM sqlite_master WHERE name=?").get(table))continue;
   sqlite.exec("BEGIN");
