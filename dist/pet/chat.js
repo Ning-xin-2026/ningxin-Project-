@@ -18,12 +18,12 @@
   </aside>
   <div class="fcLog" role="log"><div class="fcHello">
     <svg viewBox="0 0 64 52" width="39" fill="#506df7" aria-hidden="true"><path d="M48 23Q38 10 28 7L34 4Q24 2 20 6C-9 7 0 50 28 49Q37 49 42 44L52 45L47 40Q54 31 54 19Q62 17 63 6Q56 6 53 10Q47 7 45 2Q40 13 49 18Z"/><path fill="white" d="M6 19Q18 15 39 43L25 36L26 42Q10 43 6 19M33 21Q39 19 42 28Q37 30 36 25L33 24Z"/></svg>
-    <strong>你好，有什么我能帮你的吗？</strong></div></div>
+    <strong>可查全部归档。查询结果会发送给 DeepSeek。</strong></div></div>
   <div class="fcBottom"><div role="status"></div>
-  <div id="fcQuick" hidden><button>过去七天点状破损上中下占比</button><button>过去七天不良汇总</button><button>今天的所有条码</button><button>今日小项和轮次</button><button>本期不良前五项</button><button>汇总批量异常</button><button>查询条码 </button></div>
+  <div id="fcQuick" hidden><button>全部归档点状破损上中下占比</button><button>全部归档不良汇总</button><button>今天的所有条码</button><button>今日小项和轮次</button><button>本期不良前五项</button><button>汇总批量异常</button><button>查询条码 </button></div>
   <form id="fcSend"><textarea aria-label="消息" rows="2" maxlength="1200" placeholder="发消息或按住说话"></textarea>
   <div class="fcTools"><button type="button" aria-pressed="true" id="fcThink">${icon('M3 3C-4 10 15 29 21 21S10-3 3 3ZM3 21C10 28 29 9 21 3S-3 14 3 21Z')}深度思考</button>
-  <button type="button" aria-pressed="true" id="fcSearch">${icon('M12 2a10 10 0 1 0 .01 0M2 12h20M12 2C5 2 5 22 12 22S19 2 12 2')}智能搜索</button>
+  <button type="button" aria-pressed="true" id="fcSearch">${icon('M12 2a10 10 0 1 0 .01 0M2 12h20M12 2C5 2 5 22 12 22S19 2 12 2')}全库查询</button>
   <button type="button" id="fcAdd" aria-label="快捷提问">${icon('M12 2a10 10 0 1 0 .01 0 M6 12h12 M12 6v12')}</button>
   <button id="fcGo" aria-label="语音输入">${mic}</button></div></form></div>`;
   document.body.append(chat);
@@ -77,7 +77,7 @@
   const on=b=>q(b).getAttribute('aria-pressed')==='true';
   for(const id of ['#fcThink','#fcSearch','#fcSound'])q(id).onclick=()=>{
     q(id).setAttribute('aria-pressed',String(!on(id)));
-    if(id==='#fcSearch')say(on(id)?'智能搜索将发送相关工作台统计及指定条码查询结果。':'已关闭工作台查询，新对话可清空上下文。');
+    if(id==='#fcSearch')say(on(id)?'开启后，DeepSeek 可读取相关业务结果，含历史条码、姓名和备注。':'已关闭工作台查询，新对话可清空上下文。');
     if(id==='#fcSound'){window.speechSynthesis?.cancel();say(!window.speechSynthesis?'设备不支持朗读':on(id)?'已开启朗读':'已关闭朗读')}
   };
   q('#fcAdd').onclick=()=>q('#fcQuick').hidden=!q('#fcQuick').hidden;

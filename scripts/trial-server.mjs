@@ -1,3 +1,4 @@
+import {fishRead} from "./fish-read.mjs";
 // 仅供 IDEA 单机联调。运行时加载源码，浏览器静态文件可直接刷新。
 import {DatabaseSync} from "node:sqlite";
 import http from "node:http";
@@ -54,6 +55,7 @@ const db={
   }
 };
 const env={ROUND_VIEW_BOARD_PASSWORD:process.env.ROUND_VIEW_BOARD_PASSWORD,ROUND_VIEW_TABLES_PASSWORD:process.env.ROUND_VIEW_TABLES_PASSWORD,DB:db,BUCKET:bucket,ROUND_SESSION_SECRET:process.env.ROUND_SESSION_SECRET};
+env.fishRead=sql=>fishRead(path.join(dir,"quality.sqlite"),sql);
 const pwd=process.env.QUALITY_TRIAL_PASSWORD;
 for(const key of ["ROUND_ADMIN_PASSWORD","ROUND_EDITOR_Y_PASSWORD","ROUND_EDITOR_R_PASSWORD","ROUND_EDITOR_J_PASSWORD"])env[key]=process.env[key] || pwd;
 const mime={html:"text/html; charset=utf-8",js:"text/javascript",css:"text/css",png:"image/png",jpg:"image/jpeg",webp:"image/webp",svg:"image/svg+xml"};

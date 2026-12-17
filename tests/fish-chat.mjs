@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import {DatabaseSync} from "node:sqlite";
 const code=readFileSync("worker/service.mjs","utf8");
 const requests=[];
-const mock=`const subtypeNames={};const fetch=async(url,init)=>{globalThis.fishTest.push(JSON.parse(init.body));return Response.json({choices:[{message:{content:"OK"}}]})};
+const mock=`const subtypeNames={};const fetch=async(url,init)=>{globalThis.fishTest.push(JSON.parse(init.body));return Response.json({choices:[{message:{content:JSON.parse(init.body).response_format?JSON.stringify({sql:"SELECT count(*) FROM closed_logs"}):"OK"}}]})};
 const readCatalog=async()=>({items:[{id:1,name:"划伤"}]});`;
 globalThis.fishTest=requests;
 const app=(await import("data:text/javascript;base64,"+Buffer.from(mock+code).toString("base64"))).default;
@@ -77,4 +77,26 @@ test("历史窗口按北京时间区分自然日、滚动小时和明确日期",
  assert.equal(range("过去168小时",now).start,now-168*3600000);
  assert.equal(range("昨天",now).end,Date.parse("2026-12-17T00:00:00+08:00")-1);
  assert.ok(range("2月30日至3月1日",now).error);
+});
+test("全部归档跨年统计，不混入本期，不调用模型",async()=>{
+ const token=await login("宁欣");
+ const old={time:Date.UTC(2020,1,1),counts:[...Array(13).fill(0),1],codes:{14:["OLD"]},damageTypes:{"code:OLD":1},positions:{"code:OLD":"上"}};
+ db.prepare("INSERT INTO closed_logs VALUES(?,?,?)").run("old","old",JSON.stringify(old));
+ const n=requests.length;
+ const r=await (await send(token,{question:"全部归档点状破损上中下占比",search:true,think:false})).json();
+ assert.match(r.answer,/点状破损 3 件/);
+ assert.match(r.answer,/上 2/);
+ assert.equal(n,requests.length);
+});
+test("复杂归档问题进入只读查询，关闭查询或非宁欣账户不访问数据库",async()=>{
+ const token=await login("宁欣"),q={question:"从最早归档到今天总共有多少轮？",search:true};
+ let calls=0;
+ env.fishRead=async sql=>{assert.equal(sql,"SELECT count(*) FROM closed_logs");calls++;return {columns:["轮数"],rows:[[12345]],truncated:false}};
+ try{
+   assert.ok((await send(token,q)).ok);
+   assert.match(JSON.stringify(requests.at(-1)),/12345/);
+   await send(token,{...q,search:false});
+   assert.equal((await send(await login("进博"),q)).status,403);
+   assert.equal(calls,1);
+ }finally{delete env.fishRead}
 });
