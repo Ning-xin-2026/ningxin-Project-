@@ -116,7 +116,7 @@ function renderSheet(){
     el("viewStatus").textContent=rows.length===1?"暂无已同步数据":title+" · "+(rows.length-1)+" 行";
   }
 }
-// 在线预览与 Excel 使用相同的表格数据。活动条码集中在一张表内。
+// 读取后端与 Excel 导出共用的行列数据。默认显示最新班次。
 async function openTables(kind="log"){
   clearTables();
   const version=viewVersion;

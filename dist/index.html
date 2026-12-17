@@ -7,8 +7,7 @@
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="glass.css?v=notice-scene-3" />
     <link rel="stylesheet" href="audit-layout.css?v=1" />
-    <link rel="stylesheet" href="updates.css?v=visible2" />
-    <style>
+  <link rel="stylesheet" href="updates.css?v=visible2" />    <style>
       #saveDialog #saveGroups{max-height:30vh}
       #overkillFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0 6px}
       #overkillFields label{font-size:14px;font-weight:650;color:#17354a}
@@ -19,12 +18,8 @@
       .overkillTotals div+div{border-top:1px solid #29436330}
       .overkillTotals strong{font-size:21px;font-variant-numeric:tabular-nums}
     </style>
-  </head>
+</head>
   <body>
-    <div class="coastScene" aria-hidden="true">
-      <div class="coastPhoto"></div>
-      <div class="coastLight"></div>
-    </div>
     <dialog id="batchNotice" aria-labelledby="batchTitle" aria-describedby="batchSummary">
       <form method="dialog" class="batchDismiss">
         <button autofocus aria-label="关闭公告">
@@ -42,6 +37,10 @@
       <div id="batchItems" tabindex="0" role="region" aria-label="本期异常明细"></div>
       <form method="dialog" class="batchDone"><button>知道了</button></form>
     </dialog>
+    <div class="coastScene" aria-hidden="true">
+      <div class="coastPhoto"></div>
+      <div class="coastLight"></div>
+    </div>
     <!-- 站内导航和当前用户 -->
     <header id="workspaceHeader" hidden>
       <button id="backButton" type="button" aria-label="返回上一页">
@@ -50,7 +49,7 @@
       ><a class="homeLink" href="#home">主页</a
       ><button id="logout" type="button"></button>
     </header>
-    <!-- updates-start -->
+<!-- updates-start -->
     <nav id="releaseNav" aria-label="更新记录">
       <details>
         <summary><b>更新记录</b><time datetime="2026-12-15">12.15</time><span>交接班自动计算累计数量</span></summary>
@@ -70,7 +69,9 @@
           <li><time datetime="2026-12-14">12.14</time><div><strong>今日核对清单</strong><p>问问大肥鱼支持按北京时间核对今日条码、小项、轮次和缺码，包含今天已归档记录。</p></div></li>
           <li><time datetime="2026-12-14">12.14</time><div><strong>问问大肥鱼</strong><p>宁欣账号可配置 DeepSeek，查询本期统计和指定条码。</p></div></li>
           <li><time datetime="2026-12-14">12.14</time><div><strong>大肥鱼独立页面</strong><p>双击桌宠进入四类列表，点击查看展开，左上角返回工作台。</p></div></li>
+
           <li><time datetime="2026-12-14">12.14</time><div><strong>大肥鱼助手</strong><p>单击互动，双击查看目检、批量异常和交接班汇总。问问大肥鱼暂未接入。</p></div></li>
+
           <li><time datetime="2026-12-14">12.14</time><div><strong>首页更新栏 · 凹坑三分类</strong><p>顶栏下方可直接查看最近更新，轻点展开历史记录。</p></div></li>
           <li><time datetime="2026-12-14">12.14</time><div><strong>负极焊接区凹坑分三类</strong><p>点状、圆形、弧形均可选轻中重，汇总盘、条码复制和 Excel 同步更新。顶部可展开更新记录。</p></div></li>
           <li><time datetime="2026-12-14">12.14</time><div><strong>工作台桌宠</strong><p>单击互动，双击预览，拖动松手可抛出。扫码和录入时自动隐藏，顶栏可关闭。</p></div></li>
@@ -136,8 +137,8 @@
             <p id="recordHint">查找并修改已保存的记录</p></a
           >
           <a id="manageCatalog" href="#catalog" hidden><b class="symbol" aria-hidden="true">☷</b><h2>不良项与图表管理</h2><p>管理不良项和汇总盘圆环</p></a>
-          <a id="viewTables" href="#tables" hidden><b class="symbol" aria-hidden="true">▦</b><h2>数据表查看</h2><p>查看轮次日志和产品条码</p></a>
           <a id="viewShellAudit" href="#shell-audit" hidden><b class="symbol" aria-hidden="true">✓</b><h2>条码核查</h2><p>复扫蓝膜和壳体条码，查重复和漏扫</p></a>
+          <a id="viewTables" href="#tables" hidden><b class="symbol" aria-hidden="true">▦</b><h2>数据表查看</h2><p>查看轮次日志和产品条码</p></a>
         </nav>
         <button id="endDay" type="button" hidden>
           <span>结束当日不良</span>
@@ -156,15 +157,6 @@
         <form id="catalogForm" class="viewTools"><label>分类 <select id="catGroup"><option>蓝膜类</option><option>壳体类</option><option>其他类</option></select></label>
         <label>项目名称 <input id="catName" maxlength="40" required></label><button>新增并启用</button></form>
         <p role="status" id="catNotice"></p><div id="catList"></div></section>
-      <section id="tables" class="panel" hidden>
-        <h1>数据表查看</h1>
-        <div class="viewTools"><button id="viewLog" type="button" aria-pressed="true">不良品合集汇总日志表</button>
-          <button id="viewCodes" type="button" aria-pressed="false">不良品条码收集</button>
-          <button id="reloadTables" type="button">刷新</button></div>
-        <label id="shiftPicker" hidden>日期与班次 <select id="viewShift"></select></label>
-          <div class="excelLinks"><a href="/api/excel/log" download>下载日志表</a><a href="/api/excel/codes" download>下载条码表</a></div>
-        <p id="viewStatus" role="status"></p><div id="viewGrid" tabindex="0" aria-label="数据表，可横向滚动"></div>
-      </section>
       <section id="shell-audit" class="panel" hidden>
         <h1>条码核查</h1>
         <div class="viewTools" role="group" aria-label="核查类别">
@@ -201,6 +193,15 @@
         <p>每件实物扫一次，跨轮重复不加件。蓝膜和壳体分别累计，刷新页面会清空复扫记录，不改原始数据。</p>
         <div class="viewTools"><button id="clearShellScans" type="button">清空本次复扫</button></div>
         <div id="shellAuditResults"></div>
+      </section>
+      <section id="tables" class="panel" hidden>
+        <h1>数据表查看</h1>
+        <div class="viewTools"><button id="viewLog" type="button" aria-pressed="true">不良品合集汇总日志表</button>
+          <button id="viewCodes" type="button" aria-pressed="false">不良品条码收集</button>
+          <button id="reloadTables" type="button">刷新</button></div>
+        <label id="shiftPicker" hidden>日期与班次 <select id="viewShift"></select></label>
+          <div class="excelLinks"><a href="/api/excel/log" download>下载日志表</a><a href="/api/excel/codes" download>下载条码表</a></div>
+        <p id="viewStatus" role="status"></p><div id="viewGrid" tabindex="0" aria-label="数据表，可横向滚动"></div>
       </section>
       <!-- 汇总盘容器，由统计脚本填充 -->
       <section id="board" hidden>
@@ -351,14 +352,13 @@
     <script src="js/damage.js?v=pit3-1"></script>
     <script src="js/scanner.js?v=audit-camera-2"></script>
     <script src="js/tables.js?v=pit3-1"></script>
-    <script src="js/shell-audit.js?v=full-audit-1"></script>
     <script src="js/catalog.js?v=rings-1"></script>
+    <script src="js/shell-audit.js?v=full-audit-1"></script>
     <script src="js/router.js?v=fish3"></script>
     <script src="js/records.js?v=overkill1"></script>
     <script src="js/end-day.js"></script>
     <script src="js/main.js?v=draft-lease"></script>
-    <script defer src="js/updates.js?v=visible2"></script>
-    <!-- pet-start -->
+    <script defer src="js/updates.js?v=visible2"></script><!-- pet-start -->
     <link rel="stylesheet" href="pet/workbench.css?v=fish3" />
     <script defer src="pet/pet.js?v=pet1" data-size="104" data-bottom="74" data-paused></script>
     <link rel="stylesheet" href="pet/handover.css?v=1" />
@@ -367,8 +367,6 @@
     <script defer src="pet/inspection.js?v=1"></script>
     <script defer src="pet/previous.js?v=4"></script>
     <script defer src="pet/workbench.js?v=previous1"></script>
-    <link rel="stylesheet" href="pet/chat.css?v=chat2" />
-    <script defer src="pet/chat.js?v=chat2"></script>
-    <!-- pet-end -->
+    <link rel="stylesheet" href="pet/chat.css?v=chat2" /><script defer src="pet/chat.js?v=chat2"></script><!-- pet-end -->
   </body>
 </html>

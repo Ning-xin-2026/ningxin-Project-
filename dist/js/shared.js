@@ -98,7 +98,6 @@ function barcodeMatchText(match){
     (match.archived ? "（已归档）" : "");
 }
 let leaseRequests=Promise.resolve();
-// 每份草稿使用独立标识，同一个人的两个草稿也可以分别占用条码。
 function draftLease(round){
   if(!round.barcodeLease){
     round.barcodeLease=crypto.randomUUID();
@@ -106,7 +105,6 @@ function draftLease(round){
   }
   return round.barcodeLease;
 }
-// 同一浏览器按顺序处理占用、续期和释放，避免较慢的请求覆盖后续操作。
 function requestBarcodeLease(codes,roundId,round,action="claim"){
   if(!codes.length)return Promise.resolve([]);
   const token=sessionStorage.getItem(tokenKey), lease=draftLease(round);

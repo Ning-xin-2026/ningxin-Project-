@@ -45,11 +45,8 @@ function validRound(r,catalog,previous){
 }
 // 以结束当日不良为界，跨零点继续查重，归档仅供核查。
 const barcodeMatchesSql = `
-  SELECT wanted.value AS code, r.id, c.item_id AS itemId,
-         json_extract(r.payload,'$.time') AS time, 0 AS archived
-    FROM json_each(?) wanted
-    JOIN live_code_lookup c ON c.code=wanted.value
-    JOIN live_rounds r ON r.id=c.round_id AND r.id<>?`;
+  SELECT wanted.value AS code,r.id,c.item_id AS itemId,json_extract(r.payload,'$.time') AS time,0 AS archived
+ FROM json_each(?) wanted JOIN live_code_lookup c ON c.code=wanted.value JOIN live_rounds r ON r.id=c.round_id AND r.id<>?`;
 
 function barcodeQueryArgs(codes,id){
   const values=JSON.stringify(codes);
@@ -60,15 +57,12 @@ async function findBarcodeMatches(db,codes,id){
   const rows=await db.prepare(barcodeMatchesSql).bind(...barcodeQueryArgs(codes,id)).all();
   return rows.results;
 }
-const barcodeLeaseMs=5*60*1000;
+const barcodeLeaseMs=300000;
 const validBarcodeLease=value=>typeof value==="string" && /^[0-9a-f-]{36}$/.test(value);
 async function ensureBarcodeLeases(db){
   await db.prepare("CREATE TABLE IF NOT EXISTS barcode_leases (code TEXT PRIMARY KEY, owner TEXT NOT NULL, draft_id TEXT NOT NULL, expires INTEGER NOT NULL)").run();
 }
-const barcodeLeaseMatchesSql=`
-  SELECT lease.code, lease.owner AS pendingOwner
-    FROM json_each(?) wanted JOIN barcode_leases lease ON lease.code=wanted.value
-   WHERE lease.expires>? AND NOT(lease.owner=? AND lease.draft_id=?)`;
+const barcodeLeaseMatchesSql="SELECT lease.code, lease.owner AS pendingOwner FROM json_each(?) wanted JOIN barcode_leases lease ON lease.code=wanted.value WHERE lease.expires>? AND NOT(lease.owner=? AND lease.draft_id=?)";
 async function checkBarcodes(request,env){
   if(request.method!=="POST")return json({},405);
   const session=await auth(new Request(request.url,{headers:request.headers}),env,"/api/session");
@@ -80,34 +74,24 @@ async function checkBarcodes(request,env){
   const {codes,id="",lease="",action="claim"}=data||{};
   if(!Array.isArray(codes)||codes.length>500||
      !codes.every(code=>typeof code==="string"&&code.trim()&&code.length<=2048)||
-     typeof id!=="string"||(id&&!validBarcodeLease(id)) ||
-     (lease&&!validBarcodeLease(lease)) || !["claim","renew","release"].includes(action) || (!lease&&action!=="claim"))return json({},400);
+     typeof id!=="string"||(id&&!/^[0-9a-f-]{36}$/.test(id)))return json({},400);
   await ensureRoundStore(env);
   const db=env.DB;
-  if(!lease)return json(await findBarcodeMatches(db,[...new Set(codes)],id));
+  if(!lease && action==="claim")return json(await findBarcodeMatches(db,[...new Set(codes)],id));
+  if(!validBarcodeLease(lease) || !["claim","release","renew"].includes(action))return json({},400);
   await ensureBarcodeLeases(db);
   const now=Date.now(), values=JSON.stringify([...new Set(codes)]);
   if(action==="release"){
-    await db.prepare("DELETE FROM barcode_leases WHERE owner=? AND draft_id=? AND code IN (SELECT value FROM json_each(?))")
-      .bind(name,lease,values).run();
+    await db.prepare("DELETE FROM barcode_leases WHERE owner=? AND draft_id=? AND code IN (SELECT value FROM json_each(?))").bind(name,lease,values).run();
     return json([]);
   }
   if(action==="renew"){
-    await db.prepare("UPDATE barcode_leases SET expires=? WHERE expires>? AND owner=? AND draft_id=? AND code IN (SELECT value FROM json_each(?))")
-      .bind(now+barcodeLeaseMs,now,name,lease,values).run();
+    await db.prepare("UPDATE barcode_leases SET expires=? WHERE expires>? AND owner=? AND draft_id=? AND code IN (SELECT value FROM json_each(?))").bind(now+barcodeLeaseMs,now,name,lease,values).run();
     return json([]);
   }
-  // 条码唯一键与保存查重条件在同一条 SQL 中生效，跨设备同时扫码也只会占用一次。
-  const claim=db.prepare(`
-    INSERT INTO barcode_leases (code,owner,draft_id,expires)
-    SELECT value,?,?,? FROM json_each(?)
-     WHERE value NOT IN (SELECT code FROM (${barcodeMatchesSql}))
-    ON CONFLICT(code) DO UPDATE SET owner=excluded.owner,draft_id=excluded.draft_id,expires=excluded.expires
-    WHERE barcode_leases.expires<=? OR (barcode_leases.owner=excluded.owner AND barcode_leases.draft_id=excluded.draft_id)
-  `).bind(name,lease,now+barcodeLeaseMs,values,...barcodeQueryArgs(codes,id),now);
+  const claim=db.prepare("INSERT INTO barcode_leases (code,owner,draft_id,expires) SELECT value,?,?,? FROM json_each(?) WHERE value NOT IN (SELECT code FROM ("+barcodeMatchesSql+")) ON CONFLICT(code) DO UPDATE SET owner=excluded.owner,draft_id=excluded.draft_id,expires=excluded.expires WHERE barcode_leases.expires<=? OR (barcode_leases.owner=excluded.owner AND barcode_leases.draft_id=excluded.draft_id)").bind(name,lease,now+barcodeLeaseMs,values,...barcodeQueryArgs(codes,id),now);
   await db.batch([
-    db.prepare("DELETE FROM barcode_leases WHERE expires<=?").bind(now),
-    claim
+    db.prepare("DELETE FROM barcode_leases WHERE expires<=?").bind(now),claim
   ]);
   const saved=await db.prepare(barcodeMatchesSql).bind(...barcodeQueryArgs(codes,id)).all();
   const busy=await db.prepare(barcodeLeaseMatchesSql).bind(values,now,name,lease).all();
@@ -142,7 +126,7 @@ async function rounds(request,env,path){
   if(!op||op.length>80)return json({},400);
   if(previous?.operation===op&&previous.actor===user.name)return json(previous);
   if((previous?.revision||"")!==version||previous?.deleted)return json({message:"记录已变动，请刷新后再操作"},409);
-  let next, lease="";
+  let next,lease="";
   if(request.method==="PUT"){
     let r;try{r=await request.json();}catch{return json({},400);}
     lease=validBarcodeLease(r?.barcodeLease)?r.barcodeLease:"";
@@ -159,33 +143,28 @@ async function rounds(request,env,path){
   const oldCodes=new Set(Object.values(previous?.codes||{}).flat());
   const addedCodes=Object.values(next.codes||{}).flat().filter(code=>!oldCodes.has(code));
   await ensureBarcodeLeases(env.DB);
-  const guard=addedCodes.length ? " AND NOT EXISTS ("+barcodeMatchesSql+") AND NOT EXISTS ("+barcodeLeaseMatchesSql+")" : "";
   const leaseArgs=[JSON.stringify(addedCodes),Date.now(),user.name,lease];
+  const guard=addedCodes.length ? " AND NOT EXISTS ("+barcodeMatchesSql+") AND NOT EXISTS ("+barcodeLeaseMatchesSql+")" : "";
   const guardArgs=addedCodes.length ? [...barcodeQueryArgs(addedCodes,id),...leaseArgs] : [];
   const statement=previous
     ? env.DB.prepare("UPDATE live_rounds SET revision=?,payload=? WHERE id=? AND revision=?"+guard)
         .bind(next.revision,JSON.stringify(next),id,version,...guardArgs)
     : env.DB.prepare("INSERT OR IGNORE INTO live_rounds SELECT ?,?,? WHERE NOT EXISTS(SELECT 1 FROM closed_logs WHERE id=?)"+guard)
         .bind(id,next.revision,JSON.stringify(next),id,...guardArgs);
-  // 原始版本、活动轮次和新版本在同一事务内写入。删除也保留删除前的原码。
-  const retain = revision => env.DB.prepare(
-    "INSERT OR IGNORE INTO round_revisions SELECT id, revision, payload FROM live_rounds WHERE id=? AND revision=?"
-  ).bind(id, revision);
-  const clean=env.DB.prepare(`
-    DELETE FROM barcode_leases WHERE owner=? AND draft_id=?
-      AND code IN (SELECT value FROM json_each(?))
-      AND EXISTS (SELECT 1 FROM live_rounds WHERE id=? AND revision=?)
-  `).bind(user.name,lease,JSON.stringify(Object.values(next.codes||{}).flat()),id,next.revision);
-  const [, writeResult] = await env.DB.batch([retain(version), statement, retain(next.revision), clean]);
-  const written = writeResult.meta.changes;
-  if(written)return json(next);
+  const written=(await statement.run()).meta.changes;
+  if(written){
+    if(lease)await env.DB.prepare("DELETE FROM barcode_leases WHERE owner=? AND draft_id=? AND code IN (SELECT value FROM json_each(?))").bind(user.name,lease,JSON.stringify(Object.values(next.codes||{}).flat())).run();
+    return json(next);
+  }
   const duplicates=await findBarcodeMatches(env.DB,addedCodes,id);
   if(duplicates.length)return json({message:"条码已在其他轮次录入，未保存",duplicates},409);
   const busy=await env.DB.prepare(barcodeLeaseMatchesSql).bind(...leaseArgs).all();
-  if(busy.results.length)return json({message:"条码正在其他草稿中录入，未保存",duplicates:busy.results},409);
+  if(busy.results.length)return json({message:"条码在其他草稿中录入，未保存",duplicates:busy.results},409);
   return json({message:"记录已变动，请刷新后再操作"},409);
 }
 
+// 在线表格入口独立校验宁欣的工作台会话。
+// 单次查询合并本期与归档，避免归档过程中把同一轮读两次。
 // 一次读取活动和归档轮次，避免归档中途把同一轮读两次。
 async function shellAudit(request, env, both = false) {
   if (request.method !== "GET") return json({}, 405);
@@ -241,7 +220,6 @@ async function shellAudit(request, env, both = false) {
   return json({shellCodes: groups.shell, duplicates, missing: missing.filter(row => row.shell)});
 }
 
-// 数据表仅供宁欣和丁工查看，服务端独立校验角色。
 async function tableView(request,env){
   if(request.method!=="GET")return json({},405);
   const session=await auth(request,env,"/api/session");

@@ -43,9 +43,9 @@ function route() {
   const summaryOnly = username === "建军";
   const tablesOnly = username === "丁工";
   if (hash === "tables" && (username === "宁欣" || tablesOnly)) page = "tables";
-  el("viewTables").hidden = username !== "宁欣" && !tablesOnly;
   el("viewShellAudit").hidden = username !== "宁欣";
   if (hash === "shell-audit" && username === "宁欣") page = "shell-audit";
+  el("viewTables").hidden = username !== "宁欣" && !tablesOnly;
   stopCamera();
   mountScanner(page === "shell-audit");
   scanLookup = Boolean(editing && hash === "lookup");
@@ -142,7 +142,6 @@ function route() {
   }
   if(username && !tablesOnly)syncCatalog();
   window.scrollTo(0, 0);
-  // 进博新增时滚到壳体类，预留固定页头的高度。
   if (page === "editor" && address === "editor" && username === "进博") {
     const heading = Array.from(el("fields").querySelectorAll("section > h3"))
       .find(node => node.textContent.trim().startsWith("壳体类"));
@@ -154,7 +153,7 @@ function route() {
 
 }
 
-// 登录通过服务端验证后才加载该账号的草稿，并按身份展示入口。
+// 识别四个填写人，其余名称作为只读访客。
 function signIn(name) {
   username = accounts.includes(name) || ["建军","丁工"].includes(name) ? name : "访客";
   batchNoticePending = true;

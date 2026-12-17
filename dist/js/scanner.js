@@ -6,7 +6,6 @@ let scanId = 0,
   stream = null,
   frame = 0;
 const video = el("scanVideo");
-// 桌面扫码页仅接收扫码枪或手动输入，手机和平板才请求镜头。
 const cameraOnMobile = navigator.userAgentData?.mobile ||
   /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
   (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -315,7 +314,6 @@ function stillScanning(scope){
   return draft===scope.round && scanId===scope.id && damageType===scope.type &&
     location.hash===scope.address && username===scope.actor && canWrite();
 }
-// 校验先于联网查重。修改轮次时仍可定位已保存的历史格式条码。
 function isProductCode(code){return /^0ZZ[A-Z0-9]{21}$/i.test(code);}
 function reportInvalidCode(){
  const message="扫错码 · 请扫以 0ZZ 开头的 24 位产品码";
@@ -666,7 +664,6 @@ el("addUnknown").onclick=()=>{
 el("autoMode").onclick=()=>{if(manual)setScanMode(false);};
 el("manualMode").onclick=()=>{if(!manual)setScanMode(true);};
 el("camera").onclick=()=>stream ? stopCamera() : startCamera();
-// 三段计时从浏览器收到首个字符开始，查重往返包含在回车后的总耗时里。
 let gunFirstInput, gunSequence=0;
 el("gunInput").addEventListener("input",()=>{gunFirstInput ??= performance.now();});
 const gunTiming=document.createElement("small");

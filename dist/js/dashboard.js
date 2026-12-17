@@ -203,8 +203,7 @@ function gradedShellStats(rows,id){
     }
   }
   const slices=id===28?[
-    ...subtypeNames[28].slice(3).map((name,i)=>({name,count:counts[i+3]})),
-    {name:"点状未分级",count:counts[1]},
+    ...subtypeNames[28].slice(3).map((name,i)=>({name,count:counts[i+3]})),{name:"点状未分级",count:counts[1]},
     {name:"普通",count:counts[0]},
     {name:"太阳纹",count:counts[2]},
   ]:subtypeNames[id].map((name,i)=>({name,count:counts[i]}));

@@ -44,6 +44,14 @@ function workbook(sheets) {
   parts["[Content_Types].xml"]='<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+types.join("")+'</Types>';
   return zipParts(parts);
 }
+// 使用北京时间划班，早上 08:30 这一分钟仍归前一天夜班。
+function shiftAt(t){
+  const date=new Date(t+8*3600000);
+  const min=date.getUTCHours()*60+date.getUTCMinutes();
+  const night=min<=510 || min>=1200;
+  if(min<=510)date.setUTCDate(date.getUTCDate()-1);
+  return date.toISOString().slice(0,10)+(night?" 夜班":" 白班");
+}
 // 用批次保留首次补录的时间和账号；减数时从最新一批扣除。
 function unknownBatches(round,previous,person,time){
   const result={};
@@ -130,7 +138,7 @@ function workbookSheets(records,kind,catalog){
   }
   return [...pages];
 }
-// 在线查看与下载使用相同的表头和行。
+// 在线查看与下载使用相同的表头、行和班次规则。
 function excelFile(records,kind,catalog){
   return workbook(workbookSheets(records,kind,catalog));
 }

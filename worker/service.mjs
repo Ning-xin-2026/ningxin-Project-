@@ -32,7 +32,6 @@ export default {async fetch(request,env){
   const path=new URL(request.url).pathname;
   if(path==="/api/batch-journal")return batchJournal(request,env);
   if(path==="/api/fish-chat")return fishChat(request,env);
-  // 只读角色的数据范围在服务端确认，网页隐藏入口只是界面行为。
   const sessionToken=request.headers.get("Authorization");
   if(sessionToken?.startsWith("Bearer ") && path.startsWith("/api/") && path!=="/api/session"){
     const session=await auth(new Request(request.url,{headers:request.headers}),env,"/api/session");
@@ -48,11 +47,9 @@ export default {async fetch(request,env){
         const over=overkillTotals(activeRows);
         for(const row of activeRows){
           if(row.deleted)continue;
-          for (const id of [6,28,35,36]) {
-            for (const code of row.codes?.[id] || []) {
-              const type = row.damageTypes?.["code:"+code];
-              if (type > 0 && type <= shellTotals[id].length) shellTotals[id][type-1]++;
-            }
+          for(const id of [6,28,35,36])for(const code of row.codes?.[id]||[]){
+            const type=row.damageTypes?.["code:"+code];
+            if(type>0&&type<=shellTotals[id].length)shellTotals[id][type-1]++;
           }
           row.counts.forEach((count,index)=>{counts[index]=(counts[index]||0)+count;});
           for(const code of row.codes?.[14]||[]){
@@ -66,15 +63,15 @@ export default {async fetch(request,env){
         return json([{id:"summary",counts,filmOverkill:over.film,shellOverkill:over.shell,overkillMissing:over.missing,filmTotals:{forms,positions},shellTotals}]);
       }
       const allowed=name==="建军" ? "/api/catalog" : "/api/table-view";
-      const canExport = name === "丁工" && ["/api/excel/log", "/api/excel/codes"].includes(path);
-      if (path !== allowed && !canExport) return json({},403);
+      const canExport = name === "丁工" && request.method === "GET" && ["/api/excel/log", "/api/excel/codes"].includes(path);
+    if(path!==allowed && !canExport)return json({},403);
     }
   }
   if(path==="/api/barcode-check")return checkBarcodes(request,env);
-  if(path==="/api/barcode-audit")return shellAudit(request,env,true);
-  if(path==="/api/shell-audit")return shellAudit(request,env);
   if(path==="/api/end-day")return endDay(request,env);
   if(path==="/api/catalog")return catalogApi(request,env);
+  if(path==="/api/barcode-audit")return shellAudit(request,env,true);
+  if(path==="/api/shell-audit")return shellAudit(request,env);
   if(path==="/api/table-view")return tableView(request,env);
   if(path==="/api/rounds"||/^\/api\/rounds\/[0-9a-f-]{36}$/.test(path)||["/api/excel/log","/api/excel/codes"].includes(path))return rounds(request,env,path);
   if(path.startsWith("/api/"))return auth(request,env,path);
@@ -228,7 +225,6 @@ async function fishChat(request,env){
 
 // batch-ledger-start
 // 单独保存已确认的结构化播报。每次追加，旧版保留，绝不回写轮次。
-// TODO(batch-autofill) 暂缓。仅处理已确认的播报，后续核实来源、结案重开与同班去重，详见 README。
 async function batchJournal(request,env){
   const session=await auth(new Request(request.url,{headers:request.headers}),env,"/api/session");
   const user=session.ok?(await session.json()).name:"";
