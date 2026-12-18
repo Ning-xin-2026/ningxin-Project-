@@ -18,7 +18,7 @@ function shipmentStats(records){
   }
   const {total,top}=boardStats([{record:{counts}}]);
   const lots=[...batches].sort(([a,n],[b,m])=>m-n||a.localeCompare(b)).slice(0,3).map(([key])=>key);
-  return {total,top,lots};
+  return {total,top,lots,over:overkillTotals(records.filter(Boolean))};
 }
 function shipmentText({total,top,lots},destination,shift,good,now){
   const input=Number(good)+total;
@@ -32,6 +32,22 @@ function shipmentText({total,top,lots},destination,shift,good,now){
     "投入数: "+input+"pcs","良品翻包数: "+Number(good)+"pcs",
     "不良总数："+total+"pcs","不良率: "+ppm(total)+"ppm","一、外观不良：",
     ...top.map(({name,count},i)=>"TOP"+(i+1)+name.replace("/非脏污类暗痕","")+count+"pcs不良率"+ppm(count)+"PPM")].join("\n");
+}
+// 过杀报表使用同一份本期快照，分项与总数分别取整。
+function overkillReport({total,over},destination,shift,now){
+  const rejected=over.film+over.shell;
+  const sampled=total+rejected;
+  if(!sampled)return "";
+  const ppm=n=>Math.round(n*1000000/sampled)+"ppm";
+  const day=reportShift(now,shift).label.replace(shift,"  "+shift);
+  return ["G11-"+destination+"出货电芯目检过杀数据统计（目检翻包）",
+    "日期："+day,
+    "抽检不良总数："+sampled+"pcs",
+    "抽检过杀总数: "+rejected+"pcs",
+    "过杀类型",
+    "绝缘膜不良过杀:"+over.film+"pcs /"+ppm(over.film),
+    "壳体类不良过杀:"+over.shell+"pcs /"+ppm(over.shell),
+    "总过杀率："+ppm(rejected)].join("\n");
 }
 window.openShipment=function(host){
   if(!canWrite()){host.textContent="当前账号无条码报表权限。";return}
@@ -59,16 +75,35 @@ window.openShipment=function(host){
   copy.className="inspectCopy";
   line.append(destination,shift,refresh);
   preview.append(note,text);
-  panel.append(line,label,preview,copy);
+  const tabs=node("div"),ranking=node("button","TOP5"),overkill=node("button","过杀");
+  tabs.className="inspectLine";
+  ranking.type=overkill.type="button";
+  tabs.append(ranking,overkill);
+  panel.append(tabs,line,label,preview,copy);
+  let showOverkill=false;
+  ranking.onclick=()=>{showOverkill=false;render()};
+  overkill.onclick=()=>{showOverkill=true;render()};
   host.replaceChildren(panel);
   let stats;
   const valid=()=>owner===username&&host.contains(panel);
   function render(){
-    copy.textContent="复制报表";
-    const value=stats?shipmentText(stats,destination.value,shift.value,good.value.trim(),Date.now()):"";
+    copy.textContent=showOverkill?"复制过杀报表":"复制报表";
+    label.hidden=showOverkill;
+    ranking.setAttribute("aria-pressed",String(!showOverkill));
+    overkill.setAttribute("aria-pressed",String(showOverkill));
+    let value="";
+    if(stats){
+      const args=[stats,destination.value,shift.value];
+      value=showOverkill?overkillReport(...args,Date.now()):shipmentText(...args,good.value.trim(),Date.now());
+    }
     text.textContent=value;
     text.hidden=copy.disabled=!value;
-    if(stats)note.textContent="本期已保存条码 "+stats.total+" 件 · 班次仅用于标题"+(value?"":"。请输入非负整数，投入数须大于 0。");
+    if(stats&&showOverkill){
+      const missing=stats.over.missing;
+      note.textContent="本期扫码不良 "+stats.total+" 件 · 班次不筛选记录"+
+        (missing?"。"+missing+" 轮未填过杀，仅合计已知数量。":"")+
+        (value?"":" 抽检总数为 0，暂无法计算过杀率。");
+    }else if(stats)note.textContent="本期已保存条码 "+stats.total+" 件 · 班次仅用于标题"+(value?"":"。请输入非负整数，投入数须大于 0。");
   }
   refresh.onclick=async()=>{
     refresh.disabled=true;
