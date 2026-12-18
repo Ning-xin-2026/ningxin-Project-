@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>品质管理 · Safe launch不良品数据汇总</title>
+    <title>品质管理 · Safe Launch不良品汇总</title>
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="glass.css?v=notice-scene-3" />
     <link rel="stylesheet" href="audit-layout.css?v=1" />
@@ -26,11 +26,11 @@
       #historyBody pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:14px;padding:10px;background:#e6eef7;border-radius:10px;max-height:26vh;overflow:auto}
       #historyBody button.restoreAction{background:#8c301f}
     </style>
-  <link rel="stylesheet" href="aurora.css?v=1" />
+  <link rel="stylesheet" href="aurora.css?v=2" />
   </head>
   <body class="inLogin">
-    <iframe title="冰原工作台" id="aurora" hidden allow="fullscreen"></iframe>
-    <a id="iceSkip" href="#modules" hidden>直接工作</a>
+    <iframe title="品质工作台" id="aurora" hidden allow="fullscreen"></iframe>
+    <a id="iceSkip" href="#modules" hidden>查看工作总览</a>
     <nav id="rail" aria-label="功能菜单" hidden></nav>
     <dialog id="batchNotice" aria-labelledby="batchTitle" aria-describedby="batchSummary">
       <form method="dialog" class="batchDismiss">
@@ -66,7 +66,7 @@
       <details>
         <summary><b>更新记录</b><time datetime="2026-12-18">12.18</time><span>AURORA 冰原工作台</span></summary>
         <ol>
-          <li><time datetime="2026-12-18">12.18</time><div><strong>冰原工作台</strong><p>登录后可前往侦测站或选择直接工作。总览显示本期已同步数量。</p></div></li>
+          <li><time datetime="2026-12-18">12.18</time><div><strong>冰原工作台</strong><p>登录后可进入品质工作台或查看工作总览。已提高不良分类按钮的文字对比度。</p></div></li>
           <li><time datetime="2026-12-18">12.18</time><div><strong>过杀报表</strong><p>在 TOP5汇总中切换到过杀，自动合计本期蓝膜、壳体过杀数量，按抽检不良总数计算各项过杀率。</p></div></li>
           <li><time datetime="2026-12-18">12.18</time><div><strong>TOP5汇总</strong><p>选择出货方向和班次，填写良品翻包数，复制本期扫码报表。班次不筛选记录。</p></div></li>
           <li><time datetime="2026-12-17">12.17</time><div><strong>大肥鱼查历史</strong><p>宁欣可用全库查询追溯所有归档、日志、条码和修改记录。仅限只读。全部归档汇总不含本期，关闭深度思考可直接看汇总数字。</p></div></li>
@@ -114,8 +114,8 @@
         <div class="loginArt">
           <span class="loginMark">▥　品质管理</span>
           <div>
-            <span class="launchWord">Safe launch</span>
-            <h1>不良品数据汇总</h1>
+            <span class="launchWord">Safe Launch</span>
+            <h1>不良品汇总</h1>
           </div>
           <div class="loginDial" aria-hidden="true"></div>
         </div>
@@ -140,7 +140,7 @@
         <div class="cover">
           <div>
             <p>品质管理</p>
-            <h1><span lang="en">Safe launch</span><br />不良品数据汇总</h1>
+            <h1><span lang="en">Safe Launch</span><br />不良品汇总</h1>
           </div>
           <div class="drawing" aria-hidden="true"><i></i><i></i><i></i></div>
         </div>
@@ -384,7 +384,7 @@
     <script src="js/router.js?v=ice1"></script>
     <script src="js/records.js?v=history1"></script>
     <script src="js/end-day.js"></script>
-    <script src="aurora.js?v=1"></script>
+    <script src="aurora.js?v=2"></script>
     <script src="js/main.js?v=draft-lease"></script>
     <script defer src="js/updates.js?v=visible2"></script><!-- pet-start -->
     <link rel="stylesheet" href="pet/workbench.css?v=fish3" />

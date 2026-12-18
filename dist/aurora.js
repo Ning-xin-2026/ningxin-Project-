@@ -3,7 +3,7 @@
 const modulesUI=[['modules','工作总览','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'],['board','数据汇总盘','M3 20h18M6 16V9m6 7V4m6 12v-5'],['editor','填入不良','M12 5v14M5 12h14M3 3h18v18H3z'],['records','修改不良','M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4'],['shell-audit','条码核查','M3 6V3h4m10 0h4v3M3 18v3h4m10 0h4v-3M7 8v8m4-8v8m3-8v8m3-8v8'],['tables','数据表查看','M3 4h18v16H3zM3 10h18M10 10v10M3 15h18'],['catalog','不良项与图表','M3 6h18M3 12h18M3 18h18M8 4v4m8 2v4M7 16v4'],['fish','大肥鱼助手','M12 2L15 9 22 12 15 15 12 22 9 15 2 12 9 9z']]
 const rail=el('rail'),worldUI=el('aurora')
 const symbolUI=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+d+'"/></svg>'
-rail.innerHTML='<a class="iceMark" href="#home">△　AURORA</a><small>品质工作台</small>'+modulesUI.map(([p,n,d])=>'<a href="#'+p+'">'+symbolUI(d)+n+'</a>').join('')+'<a class="exitIce" href="#home">←　返回冰原</a>'
+rail.innerHTML='<a class="iceMark" href="#home">△　AURORA</a><small>品质工作台</small>'+modulesUI.map(([p,n,d])=>'<a href="#'+p+'">'+symbolUI(d)+n+'</a>').join('')+'<a class="exitIce" href="#home">←　返回首页</a>'
 el('workspaceHeader').insertAdjacentHTML('afterbegin','<button id="menuBtn" aria-label="功能菜单">☰</button>')
 el('menuBtn').onclick=()=>rail.classList.toggle('expanded')
 rail.onclick=()=>rail.classList.remove('expanded')
@@ -65,7 +65,7 @@ window.auroraRoute=(page,hash)=>{
   frame.hidden=!ice;
   skip.hidden=!ice||!!frame.contentWindow?.resumeWorld;
   if(ice){
-    if(!frame.hasAttribute('src'))frame.src='ice.html?v=1';
+    if(!frame.hasAttribute('src'))frame.src='ice.html?v=2';
     else frame.contentWindow?.resumeWorld?.();
   }else frame.contentWindow?.pauseWorld?.();
   if(archive&&page==='home'&&hash==='modules'&&username==='宁欣')el('endDay').click();

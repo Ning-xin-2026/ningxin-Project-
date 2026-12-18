@@ -104,7 +104,7 @@ main input,main textarea,main select,.meta select,.customName,.loginForm input,.
 #fields h3,.panel .item,#fish #fishList>section,.swipeFront,.record,.chip,.subtotals>div,.charts .subtotals>div{background:#04243d63;color:#eefbff;border-color:#dafaff30}
 #fishList>div{border-color:#cffaff30!important}
 .primary,.scanLink,#fish button[aria-expanded=true],.viewTools [aria-pressed=true],#ringList button[aria-checked=true],.demoTag{background:#aeefe7;color:#043746}
-.primary:hover,.scanLink:hover{color:white}
+.primary:hover,.scanLink:hover{background:#084551;color:white}
 #fish p,#fishList>section p,.record p{color:#d8f1fb;background:#03213473}
 #fishList>section{color:#e5f5ff}
 #viewGrid,#viewGrid table,.detailTable,#viewGrid td,.detailTable td,#viewGrid tr:nth-child(even) td{color:#e5f5ff;background:#031d3159;border-color:#ddf8ff29}
@@ -118,7 +118,7 @@ dialog:not(#batchNotice) button{background:#124354;color:white}
 @media(max-width:600px){main .heading{padding:12px 14px}#home .actions a{background-color:#05223899}#scanner:not([hidden]){padding:11px}}
 main .scanTotals,#shellAuditStatus .auditMetric,#shellAuditStatus p{background:#092838a8;color:#e7ffff;border:1px solid #c5ffff24}
 #shellAuditStatus .auditMetric:nth-child(6){background:#186264}
-.scanFooter a,.record a,#damage a{color:#a6fff3}
+.scanFooter a,.record a{color:#a6fff3}
 #records>.heading{margin-bottom:14px}
 .loginArt{background:linear-gradient(#05243755,#09293988),var(--ice) 72% center/cover}
 body:before{background:linear-gradient(#06192c38,#00132538),var(--ice) 69% center/cover}
@@ -140,3 +140,13 @@ body:before{background:linear-gradient(#06192c38,#00132538),var(--ice) 69% cente
 body:has(#home[hidden]) #releaseNav{display:none}
 #editor .panel>p,#editor .panel>small{color:#e2f4ff}
 #rail a[hidden]{display:none!important}
+
+#damageHeading{margin:0 0 18px;text-shadow:none}
+#damageChoices .scanLink{
+  display:flex;align-items:center;min-height:54px;padding:14px 18px;
+  color:#062e3b;background:#aff1e8;font-size:16px;font-weight:650;
+  line-height:1.45;text-shadow:none;white-space:normal;text-decoration:none;
+}
+#damageChoices .scanLink:hover,#damageChoices .scanLink:focus-visible{background:#e5fffb;color:#062e3b}
+#damageChoices .scanLink:active{background:#80ddce;color:#062e3b}
+@media(max-width:600px){#damageChoices{grid-template-columns:minmax(0,1fr)}}
