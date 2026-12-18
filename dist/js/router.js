@@ -112,6 +112,7 @@ function route() {
   el("newRecord").hidden = !writable;
   for (const id of ["login", "home", "fish", "board", "editor", "records", "scanner","tables","catalog","damage","shell-audit"])
     el(id).hidden = page !== id;
+  window.auroraRoute?.(page,hash);
   if (page === "scanner") {
     setScanMode(false);
   }
