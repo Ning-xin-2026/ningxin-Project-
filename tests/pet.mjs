@@ -72,7 +72,7 @@ test("五栏助手按本期计数，不纳入归档，不发网络请求",()=>{
   assert.equal(pet.el.id,"fishSprite");
   const list=preview.children[1].children;
   const items=list.filter((_,i)=>i%2===0);
-  assert.deepEqual(items.map(i=>i.children[0].textContent),["目检播报汇总","批量异常汇总","交接班汇总","问问大肥鱼","往期数量及日期合算"]);
+  assert.deepEqual(items.map(i=>i.children[0].textContent),["目检播报汇总","批量异常汇总","交接班汇总","问问大肥鱼","往期数量及日期合算","TOP5汇总"]);
   const texts=items.map((item,i)=>{
     const b=item.children[1];
     b.onclick();

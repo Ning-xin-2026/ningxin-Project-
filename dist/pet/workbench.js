@@ -25,7 +25,7 @@
   const list=node('div','');
   list.id='fishList';
   preview.append(list);
-  const sections=['目检播报汇总','批量异常汇总','交接班汇总','问问大肥鱼','往期数量及日期合算'].map((title,i)=>{
+  const sections=['目检播报汇总','批量异常汇总','交接班汇总','问问大肥鱼','往期数量及日期合算','TOP5汇总'].map((title,i)=>{
     const row=node('div','');
     const button=node('button','查看');
     button.type='button';
@@ -60,6 +60,7 @@
       if(typeof username!=='undefined' && username==='宁欣' && window.openFishChat){expand(-1);window.openFishChat();return;}
       text='问答仅宁欣账号可用。';
     }
+    else if(index===5)text="报表加载失败，请刷新页面。";
     else if(index>=0){
       try { text=digest()[index]||'暂无已同步的本期记录。'; }
       catch { text='汇总读取失败，请在数据汇总盘核对。'; }
@@ -70,6 +71,7 @@
       button.setAttribute('aria-expanded',String(open));
       content.hidden=!open;
       content.textContent=open?text:'';
+      if(open&&i===5&&window.openShipment)window.openShipment(content);
       if(open&&i===4&&window.openPrevious)window.openPrevious(content,value=>{
         expand(1,value);
         sections[1].button.scrollIntoView({block:"center"});
