@@ -33,7 +33,7 @@ section{margin:8px auto}section>small{font-size:10px}h1{font-size:23px;margin:6p
 #musicBox{width:min(330px,88vw);padding:20px;border:1px solid #a9fff34d;border-radius:22px;color:white;background:#082634f7;text-align:left}
 #musicBox::backdrop{background:#00112188}
 #musicBox button{padding:8px 14px;font-size:14px;background:#214859;margin:4px 0;min-height:44px}
-#musicBox #musicPick{background:#b5fff1;color:#062636}
+#musicBox #musicPlay{background:#b5fff1;color:#062636}
 #musicInfo{font-size:14px;line-height:1.6;overflow-wrap:anywhere;color:#d2f6ff;margin:12px 0}
 #musicBox [hidden]{display:none}
 </style>
@@ -50,10 +50,11 @@ section{margin:8px auto}section>small{font-size:10px}h1{font-size:23px;margin:6p
 <div class="metric"></div><div class="grid"></div><div id="notice" role="status"></div></section></div>
 <dialog id="musicBox" aria-labelledby="musicTitle">
 <strong id="musicTitle">背景音乐</strong>
-<div id="musicInfo" role="status">选择本机音频循环播放，仅本次页面有效。进入业务页面后自动暂停。</div>
+<div id="musicInfo" role="status">《陪你去流浪》口哨版 · 循环播放<br>进入业务页面时自动暂停。</div>
 <input type="file" id="musicFile" accept="audio/*,.m4a,.mp3" hidden>
-<button id="musicPick">选择音乐</button>
-<button id="musicPlay" hidden>播放</button>
+<button id="musicPlay">播放</button>
+<button id="musicPick">本机音乐</button>
+<button id="musicReset" hidden>恢复默认</button>
 <button id="ambient">环境音</button>
 <button id="musicClose">关闭面板</button>
 </dialog>
@@ -65,13 +66,25 @@ const icon=i=>'<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"
 function tick(){let d=new Date(Date.now()+28800000);$('time').textContent=d.toISOString().slice(11,16);id('date').textContent=(d.getUTCMonth()+1)+'月'+d.getUTCDate()+'日 星期'+'日一二三四五六'[d.getUTCDay()]}tick();setInterval(tick,1000)
 const act=(s,f)=>id(s).onclick=f,desk=id('desk'),main=$('main')
 
-act('openDesk',()=>mode(1));for(let s of ['home','back'])act(s,()=>mode(0));for(let s of ['hide','view'])act(s,()=>mode(2));onkeydown=e=>{if(e.key==='Escape')mode(0)}
+act('openDesk',()=>mode(1));for(let s of ['home','back'])act(s,()=>mode(0));for(let s of ['hide','view'])act(s,()=>mode(2));onkeydown=e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]'))mode(0)}
 act('theme',()=>desk.classList.toggle('pale'));act('full',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{mode(2)}})
 act('night',()=>id('night').classList.toggle('active',document.body.classList.toggle('night')))
 let audio,trackURL;
 const track=new Audio(),box=id('musicBox'),info=id('musicInfo');
 track.loop=true;
-track.volume=.22;
+track.preload='none';
+track.volume=.48;
+const defaultMusic='/api/home-music';
+track.src=defaultMusic;
+act('musicReset',()=>{
+  track.pause();
+  track.src=defaultMusic;
+  if(trackURL)URL.revokeObjectURL(trackURL);
+  trackURL=null;
+  id('musicReset').hidden=true;
+  id('musicPick').textContent='本机音乐';
+  info.textContent='《陪你去流浪》口哨版 · 循环播放';
+});
 function musicState(){
   const ambient=audio?.state==='running';
   id('sound').innerHTML=icon(ambient||!track.paused?15:0);
@@ -99,7 +112,7 @@ id('musicFile').onchange=e=>{
   track.src=trackURL=URL.createObjectURL(file);
   info.textContent=file.name;
   e.target.value='';
-  id('musicPlay').hidden=false;
+  id('musicReset').hidden=false;
   id('musicPick').textContent='换一首';
   id('musicPlay').click();
 };
