@@ -30,10 +30,16 @@ section{margin:8px auto}section>small{font-size:10px}h1{font-size:23px;margin:6p
 #desk{scrollbar-width:none}#desk::-webkit-scrollbar{display:none}
 @media(min-aspect-ratio:1/1) and (max-height:820px){section{margin-top:15px}.grid button{padding:12px}#desk{padding:22px}nav{margin:12px 0}}
 @media(max-aspect-ratio:1/1){.grid button{flex-direction:row;align-items:center;justify-content:start;padding:11px 9px;font-size:13px}.grid svg{width:17px;height:17px;margin:0}.grid{gap:7px}.metric{margin-bottom:9px}#notice{margin:8px 0;font-size:12px}}
+#musicBox{width:min(330px,88vw);padding:20px;border:1px solid #a9fff34d;border-radius:22px;color:white;background:#082634f7;text-align:left}
+#musicBox::backdrop{background:#00112188}
+#musicBox button{padding:8px 14px;font-size:14px;background:#214859;margin:4px 0;min-height:44px}
+#musicBox #musicPick{background:#b5fff1;color:#062636}
+#musicInfo{font-size:14px;line-height:1.6;overflow-wrap:anywhere;color:#d2f6ff;margin:12px 0}
+#musicBox [hidden]{display:none}
 </style>
 <div id="scene"></div><div id="light"></div><div id="veil"></div><canvas></canvas><canvas id="land"></canvas><div id="shade"></div><div id="route" hidden><small>工作模块　 /　 <span id="num"></span></small><strong id="station"></strong><div id="track"><div id="bar"></div></div><span id="status"></span></div>
 <main><header><div class="brand"><svg viewBox="0 0 46 38" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M2 34 21 3l6 10-13 21H2M20 34 32 15l12 19H31l-5-8"/></svg>AURORA<small>品质工作台</small></div>
-<div class="glass tools"><button id="sound" aria-label="环境音" title="环境音"></button><button id="hide" aria-label="隐藏界面" title="隐藏界面"></button><button id="full" aria-label="全屏" title="全屏"></button></div></header>
+<div class="glass tools"><button id="sound" aria-label="背景音乐" title="背景音乐" aria-haspopup="dialog"></button><button id="hide" aria-label="隐藏界面" title="隐藏界面"></button><button id="full" aria-label="全屏" title="全屏"></button></div></header>
 <article>
   <div class="stamp"><div id="date"></div><time></time></div>
   <h1><span lang="en">Safe Launch</span>不良品汇总</h1>
@@ -42,6 +48,15 @@ section{margin:8px auto}section>small{font-size:10px}h1{font-size:23px;margin:6p
 <button class="glass" id="back" hidden>返回</button>
 <div id="desk" inert><div class="row"><button id="home">返回首页</button><button id="theme">切换明暗</button></div><nav></nav><section><small>Safe Launch　 /　 本期数据</small><h1>品质管理</h1>
 <div class="metric"></div><div class="grid"></div><div id="notice" role="status"></div></section></div>
+<dialog id="musicBox" aria-labelledby="musicTitle">
+<strong id="musicTitle">背景音乐</strong>
+<div id="musicInfo" role="status">选择本机音频循环播放，仅本次页面有效。进入业务页面后自动暂停。</div>
+<input type="file" id="musicFile" accept="audio/*,.m4a,.mp3" hidden>
+<button id="musicPick">选择音乐</button>
+<button id="musicPlay" hidden>播放</button>
+<button id="ambient">环境音</button>
+<button id="musicClose">关闭面板</button>
+</dialog>
 <script>
 const $=s=>document.querySelector(s),id=s=>$('#'+s),paths=[
 'M3 9h4l5-5v16l-5-5H3z M16 9l6 6m0-6-6 6','M2 12Q12 -3 22 12Q12 27 2 12M15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0','M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6','M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z','M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3','M4 10a8.5 8.5 0 1 1 1 7M4 4v6h6','M2 12h5m10 0h5M12 2v5m0 10v5M20 12a8 8 0 1 0-16 0 8 8 0 1 0 16 0','M4 12h16m-6-6 6 6-6 6','M20 12H4l6-6m-6 6 6 6','M4 20v-8m8 8V4m8 16V8','M12 3v18M3 12h18','M4 15 16 3l5 5L9 20l-6 1z','M3 6h18M3 12h18M3 18h18M7 4v4m9 2v4m-7 2v4','M3 4v16m4-16v16m5-16v16m3-16v16m6-16v16','M3 4h18v16H3zM3 10h18M10 10v10','M3 9h4l5-5v16l-5-5H3zM16 9q3 3 0 6m3-9q6 6 0 12'];
@@ -53,11 +68,55 @@ const act=(s,f)=>id(s).onclick=f,desk=id('desk'),main=$('main')
 act('openDesk',()=>mode(1));for(let s of ['home','back'])act(s,()=>mode(0));for(let s of ['hide','view'])act(s,()=>mode(2));onkeydown=e=>{if(e.key==='Escape')mode(0)}
 act('theme',()=>desk.classList.toggle('pale'));act('full',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{mode(2)}})
 act('night',()=>id('night').classList.toggle('active',document.body.classList.toggle('night')))
-let audio;act('sound',async()=>{if(!audio){audio=new AudioContext();for(let f of [110,110.35,164.81,220.1,329.63]){let o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;g.gain.value=2/f;o.connect(g).connect(audio.destination);o.start()}await audio.resume()}else if(audio.state==='running')await audio.suspend();else await audio.resume();id('sound').innerHTML=icon(audio.state==='running'?15:0)})
+let audio,trackURL;
+const track=new Audio(),box=id('musicBox'),info=id('musicInfo');
+track.loop=true;
+track.volume=.22;
+function musicState(){
+  const ambient=audio?.state==='running';
+  id('sound').innerHTML=icon(ambient||!track.paused?15:0);
+  id('ambient').textContent=ambient?'停止环境音':'环境音';
+  id('musicPlay').textContent=track.paused?'播放':'暂停';
+}
+function stopMusic(){
+  if(box.open)box.close();
+  track.pause();
+  if(audio?.state==='running')audio.suspend();
+}
+act('sound',()=>box.showModal());
+act('musicClose',()=>box.close());
+act('musicPick',()=>id('musicFile').click());
+act('musicPlay',()=>{
+  if(!track.paused)return track.pause();
+  if(audio?.state==='running')audio.suspend();
+  track.play().catch(e=>{if(e.name!=='AbortError')info.textContent='播放失败，请重新选择音频或点击播放。'});
+});
+id('musicFile').onchange=e=>{
+  const file=e.target.files[0];
+  if(!file)return;
+  track.pause();
+  if(trackURL)URL.revokeObjectURL(trackURL);
+  track.src=trackURL=URL.createObjectURL(file);
+  info.textContent=file.name;
+  e.target.value='';
+  id('musicPlay').hidden=false;
+  id('musicPick').textContent='换一首';
+  id('musicPlay').click();
+};
+track.onplay=track.onpause=musicState;
+act('ambient',async()=>{
+  track.pause();
+  if(!audio){audio=new AudioContext();audio.onstatechange=musicState;for(let f of [110,110.35,164.81,220.1,329.63]){let o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;g.gain.value=2/f;o.connect(g).connect(audio.destination);o.start()}await audio.resume()}
+  else if(audio.state==='running')await audio.suspend();
+  else await audio.resume();
+  musicState();
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopMusic()});
+window.addEventListener('pagehide',stopMusic);
 let c=$('canvas'),ctx=c.getContext('2d'),flakes=[],on=!matchMedia('(prefers-reduced-motion: reduce)').matches,frame
 function size(){c.width=innerWidth;c.height=innerHeight;flakes=Array.from({length:Math.min(180,innerWidth/7)},()=>[Math.random()*c.width,Math.random()*c.height,.4+Math.random()*1.4])}
 function paint(){if(document.hidden||window.frameElement?.hidden)return;cancelAnimationFrame(frame);ctx.clearRect(0,0,c.width,c.height);id('snow').classList.toggle('active',on);if(!on||!desk.inert)return;ctx.fillStyle='#eaffff99';for(let p of flakes){p[1]=(p[1]+.35*p[2])%c.height;p[0]=(p[0]+.21*p[2])%c.width;ctx.beginPath();ctx.arc(...p,0,7);ctx.fill()}frame=requestAnimationFrame(paint)}
-onresize=()=>{size();paint()};onresize();act('snow',()=>{on=!on;paint()});act('reset',()=>{if(document.body.classList.contains('night'))id('night').click();on=!matchMedia('(prefers-reduced-motion: reduce)').matches;paint();if(audio?.state==='running')id('sound').click()})
+onresize=()=>{size();paint()};onresize();act('snow',()=>{on=!on;paint()});act('reset',()=>{if(document.body.classList.contains('night'))id('night').click();on=!matchMedia('(prefers-reduced-motion: reduce)').matches;paint();stopMusic()})
 ;['数据汇总盘|不良分布与轮次合计','填入不良|按轮次登记数量','修改不良|查找历史记录','不良项与图表管理|分类与图表设置','条码核查|重复与漏扫核对','数据表查看|轮次日志与产品条码'].forEach((v,i)=>{let [a,b]=v.split('|'),el=document.createElement('button');el.innerHTML=icon(i+9)+a+'<span>'+b+'</span>';$('.grid').append(el)})
 const land=id('land'),g=land.getContext('2d'),stations=['品质管理','条码核查','数据汇总'],names=['品质管理','条码核查','数据汇总'],reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 let dest=0,x=0,start=0,from=0,span=0,opening=0,run,phase=0
@@ -214,7 +273,7 @@ for(let [p,t] of [['fish','大肥鱼助手'],['modules','全部功能'],['end','
  let b=document.createElement('button');b.textContent=t;b.onclick=()=>enter(p);quick.append(b)}
 let jump=document.createElement('button');jump.id='jump';jump.textContent='查看工作总览';jump.onclick=()=>enter('modules');document.querySelector('.entryActions').append(jump)
 
-window.pauseWorld=()=>{cancelAnimationFrame(run);cancelAnimationFrame(frame);if(audio?.state==='running')id('sound').click()}
+window.pauseWorld=()=>{cancelAnimationFrame(run);cancelAnimationFrame(frame);stopMusic()}
 window.resumeWorld=()=>{metrics();size();draw();paint()}
 if(parent!==window && window.frameElement?.hidden)pauseWorld()
 else resumeWorld()
