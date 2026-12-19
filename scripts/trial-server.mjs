@@ -92,6 +92,31 @@ const server=http.createServer(async(req,res)=>{
                           const session = await app.fetch(new Request(origin+"/api/session",{headers}),env);
                             if (!session.ok) {res.writeHead(401).end();return;}
                             }
+    // 音轨存放在静态目录外，仅在上面的会话校验通过后读取。支持 Safari 分段请求。
+    if(url.pathname==="/api/home-music"){
+      if(!["GET","HEAD"].includes(req.method))return res.writeHead(405).end();
+      const music=path.join(dir,"home-whistle.mp3");
+      const size=fs.statSync(music,{throwIfNoEntry:false})?.size;
+      if(!size)return res.writeHead(404).end();
+      const range=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range||"");
+      let start=0,end=size-1;
+      if(range){
+        if(!range[1])start=Math.max(0,size-Number(range[2]));
+        else{
+          start=Number(range[1]);
+          if(range[2])end=Math.min(end,Number(range[2]));
+        }
+        if(start>end)return res.writeHead(416,{"Content-Range":"bytes */"+size}).end();
+        res.setHeader("Content-Range",`bytes ${start}-${end}/${size}`);
+      }
+      res.writeHead(range?206:200,{"Content-Type":"audio/mpeg","Content-Length":end-start+1,
+        "Cache-Control":"private, no-store","Accept-Ranges":"bytes"});
+      if(req.method==="HEAD")return res.end();
+      const stream=fs.createReadStream(music,{start,end});
+      res.on("close",()=>stream.destroy());
+      stream.on("error",()=>res.destroy()).pipe(res);
+      return;
+    }
     const reply=await app.fetch(new Request(url,{headers,method:req.method,body:chunks.length?Buffer.concat(chunks):undefined}),env);
                             if (isLogin && reply.ok) { const {token} = await reply.clone().json(); res.setHeader("Set-Cookie",cookieName+"="+token+"; Max-Age=43200"+flags); }
     res.writeHead(reply.status,Object.fromEntries(reply.headers));res.end(Buffer.from(await reply.arrayBuffer()));
