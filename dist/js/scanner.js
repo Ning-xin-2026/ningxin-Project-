@@ -533,14 +533,24 @@ function showReceipt(label,code) {
 }
 
 // 蓝膜会降低常规灰度图的黑白对比。失败时再取中心区域的蓝通道解码。
-function decodeProduct(pixels) {
+function decodeProduct(pixels, attempt = 0) {
   const {data,width,height}=pixels;
   const primary=jsQR(data,width,height);
   if(primary)return primary.data;
+
+  // 蓝膜反光时灰度对比很低。用蓝色背景估计曝光，只在普通解码失败后重试。
+  let sum=0, count=0;
+  for(let i=0;i<data.length;i+=16){
+    const b=data[i+2];
+    if(b-data[i]>45 && b-data[i+1]>35){ sum+=b; count++; }
+  }
+  const blue=count>width*height/80;
   const side=Math.min(width,height), left=Math.floor((width-side)/2), top=Math.floor((height-side)/2);
   const crop=new Uint8ClampedArray(side*side*4);
+  const threshold=blue ? sum/count * [0.45,0.49,0.41,0][attempt%4] : 0;
   for(let y=0;y<side;y++)for(let x=0;x<side;x++){
-    const value=data[((top+y)*width+left+x)*4+2],offset=(y*side+x)*4;
+    const b=data[((top+y)*width+left+x)*4+2],offset=(y*side+x)*4;
+    const value=threshold ? (b>threshold?255:0) : b;
     crop[offset]=crop[offset+1]=crop[offset+2]=value;
     crop[offset+3]=255;
   }
@@ -600,7 +610,7 @@ async function startCamera() {
     const canvas = document.createElement("canvas"),
       ctx = canvas.getContext("2d", { willReadFrequently: true });
     let last = 0,
-      previous = "", lastSeen = 0;
+      previous = "", lastSeen = 0, attempt = 0;
 
     // 限制识别频率；镜头停留在同一码时只提交一次。
     function decode(now) {
@@ -620,7 +630,7 @@ async function startCamera() {
         canvas.height=Math.max(1,Math.round(canvas.width/aspect));
         ctx.drawImage(video,(video.videoWidth-w)/2,(video.videoHeight-h)/2,w,h,0,0,canvas.width,canvas.height);
         const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const code = decodeProduct(pixels);
+        const code = decodeProduct(pixels, attempt++);
         if (code && code !== previous) void acceptCode(code);
         if(code){ previous=code;lastSeen=now; } else if(now-lastSeen>650)previous="";
       }
