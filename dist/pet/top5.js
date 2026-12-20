@@ -64,8 +64,165 @@ function wecomRow({total,counts,lots,over},direction,good,miss,start,pack){
   return [lots.slice(0,2).join("/"),+good+total,+good,"","","","","",0,rate,
     total+rejected,rejected,"","",+miss,"",start,pack,...wecomItems(counts)].join("\t");
 }
+// 同页共享表单。归档批次、登录账号与本期各自独立，切换标签不丢输入。
+const reportDrafts=new Map();
+let activeOwner="",closedKey=null,boardReport,fishReport,synced=false;
+function reportDraft(id=""){
+  if(activeOwner!==username){
+    boardReport=null;fishReport=null;
+    activeOwner=username;reportDrafts.clear();closedKey=null;synced=false;
+  }
+  if(!reportDrafts.has(id))reportDrafts.set(id,{direction:"BBA",good:"",miss:"",start:"",pack:""});
+  return reportDrafts.get(id);
+}
+function wecomStats(records,archive=false){
+  const rows=records.filter(r=>r&&!r.deleted&&!r.archived);
+  const stats=shipmentStats(rows);
+  const counts=Array.from({length:Math.max(36,names.length)},(_,i)=>rows.reduce((s,r)=>s+(r.counts?.[i]??0),0));
+  if(archive){
+    const lots=new Map();
+    for(const row of rows)for(const [k,n] of Object.entries(row.lots||{}))lots.set(k,(lots.get(k)||0)+n);
+    stats.lots=[...lots].sort(([a,n],[b,m])=>m-n||a.localeCompare(b)).map(([k])=>k);
+  }
+  return {...stats,counts,total:sum(counts),uncoded:archive?0:sum(counts)-stats.total};
+}
+const wcHeaders=["刻码批次","投入","合格数","不良率 PPM","良率 PPM","不良总数","蓝膜不良","壳体不良","壳体待判","抽检优率","过杀抽检总数","过杀不良数","过杀率 PPM","漏杀抽检总数","漏杀数","漏杀率 PPM","开班速率","装箱速率",
+  "绝缘膜划伤","绝缘膜脏污","绝缘膜气泡","绝缘膜压痕","绝缘膜破损","绝缘膜重叠区起翘褶皱","绝缘膜超出","绝缘膜重叠区翘边","绝缘膜底部褶皱","二维码模糊","绝缘膜异物","返膜异物","二维码偏移","负极焊接区划痕","负极焊接区脏污","极柱划痕","极柱凹坑","铝钉焊接","极柱残缺","绝缘片破损","R角残缺","R角划伤","盖板脏污","盖板/扣边生锈","绝缘圈泛黄变色","绝缘圈封口歪斜","盖板划伤","封口毛刺","扣边变形","HV不良","扣边划伤","负极焊接区凹坑"];
+function wecomPanel(){
+  const owner=username,make=boardNode;
+  let current=null,history=null,id="",seq=0,ready=false,loading=false;
+  const card=make("section",null,"panel wcPanel");
+  const head=make("div",null,"wcHead"),copy=make("button","复制50列"),small=make("button","复制32项"),period=make("select");
+  copy.type=small.type="button";copy.className="wcPrimary";
+  head.append(make("h2","企微报表"),small,copy);
+  period.setAttribute("aria-label","报表数据范围");
+  period.add(new Option("本期 · 实时更新",""));
+  const fields=make("div",null,"wcFields"),inputs={};
+  const note=make("div",null,"wcNote"),status=make("div",null,"wcStatus");
+  status.setAttribute("role","status");
+  const scroll=make("div",null,"boardScroll"),table=make("table",null,"detailTable");
+  scroll.tabIndex=0;table.setAttribute("aria-label","企微报表 05–54 列");
+  const rows=["列号","字段","数值"].map(title=>{
+    const row=table.insertRow();row.append(make("th",title));return row;
+  });
+  const cells=wcHeaders.map((name,i)=>{
+    rows[0].append(make("th",String(i+5).padStart(2,"0")));
+    rows[1].insertCell().textContent=name;
+    return rows[2].insertCell();
+  });
+  scroll.append(table);
+  const manual=make("textarea");manual.hidden=true;manual.readOnly=true;manual.setAttribute("aria-label","手动复制报表");
+  card.append(head,period,fields,note,scroll,status,manual);
+  const valid=()=>username===owner&&canWrite()&&card.isConnected;
+  for(const [key,title] of Object.entries({direction:"出货方向",good:"良品翻包数",miss:"漏杀数",start:"开班速率",pack:"装箱速率"})){
+    const label=make("label",title),input=make(key==="direction"?"select":"input");
+    if(key==="direction")for(const v of ["BBA","欧洲"])input.add(new Option(v,v));
+    else{input.inputMode=["pack","start"].includes(key)?"decimal":"numeric";input.placeholder="请填写"}
+    inputs[key]=input;label.append(input);fields.append(label);
+    input.oninput=()=>{reportDraft(id)[key]=input.value;render()};
+  }
+  function restore(){
+    for(const [key,input] of Object.entries(inputs))input.value=reportDraft(id)[key];
+    render();
+  }
+  function render(){
+    const stats=id?history:current;
+    const ok=!!stats&&(id?true:ready);
+    const {direction,good,miss,start,pack}=reportDraft(id);
+    const full=ok?wecomRow(stats,direction,good,miss,start,pack):"";
+    const items=stats?wecomItems(stats.counts):[];
+    const total=stats?.total??0,over=stats?stats.over.shell+stats.over.film:0;
+    const base=+good/(direction==="欧洲"?2:1);
+    const rate=/^\d+$/.test(good)&&/^\d+$/.test(miss)&&base+(+miss)>0?(100*base/(base+(+miss))).toFixed(2)+"%":"";
+    const preview=[stats?.lots.slice(0,2).join("/"),/^\d+$/.test(good)?+good+total:"",good,"公式","公式",total,sum(items.slice(0,13)),sum(items.slice(13,31)),0,rate,total+over,over,"公式","公式",miss,"公式",start,pack,...items];
+    cells.forEach((cell,i)=>cell.textContent=ok?String(preview[i]??"")||"—":"—");
+    const diff=total-sum(items);
+    note.textContent=!ok?(loading?"正在读取归档…":id?"归档读取失败，请重新选择":"等待本期同步，请稍候或刷新") :
+      (id?"归档":"本期")+"不良 "+total+" 件 · 过杀 "+over+" 件 · 从「刻码批次」粘贴，公式列留空"+
+      (stats.uncoded>0?" · 含无码 "+stats.uncoded+" 件":"")+
+      (diff?" · 注意："+diff+" 件未映射到企微小项":"")+
+      (stats.over.missing?" · "+stats.over.missing+" 轮缺过杀，仅统计已知值":"");
+    copy.disabled=!full;small.disabled=!ok;
+    manual.hidden=true;
+    status.textContent=!ok?"":!stats.lots.length?"未识别刻码批次，可单独复制小项。":!full?"请补全有效数值，抽检分母须大于零。":"";
+    return [full,items.join("\t")];
+  }
+  async function write(index){
+    if(!valid())return;
+    const value=render()[index];
+    if(!value||[copy,small][index].disabled)return;
+    try{await navigator.clipboard.writeText(value);status.textContent=index?"已复制 32 项":"已复制 50 列，从刻码批次粘贴"}
+    catch{manual.hidden=false;manual.value=value;manual.select();status.textContent="请长按选中的数据复制"}
+  }
+  copy.onclick=()=>write(0);small.onclick=()=>write(1);
+  async function archive(key){
+    const res=await fetch("/api/wecom-archive"+(key?"?id="+encodeURIComponent(key):""),{cache:"no-store",headers:{Authorization:"Bearer "+sessionStorage.getItem(tokenKey)}});
+    if(!res.ok)throw Error();
+    return res.json();
+  }
+  period.onchange=async()=>{
+    const ticket=++seq;
+    id=period.value;history=null;loading=!!id;restore();
+    if(!id)return;
+    try{
+      const data=await archive(id);
+      if(ticket!==seq||owner!==username)return;
+      history=wecomStats(data,true);
+    }catch{if(ticket===seq)history=null}
+    finally{if(ticket===seq&&owner===username){loading=false;render()}}
+  };
+  let listed=false;
+  function list(){
+    if(owner!=="宁欣"||listed)return;
+    listed=true;
+    archive("").then(days=>{
+      if(owner!==username)return;
+      for(const day of days){
+        if([...period.options].some(opt=>opt.value===day.id))continue;
+        const date=new Date(Number(day.closed_at)+28800000).toISOString().slice(0,16).replace("T"," ");
+        period.add(new Option("归档 "+date+" · "+day.pieces+" 件",day.id));
+      }
+    }).catch(()=>{listed=false;period.options[0].text="本期 · 归档列表加载失败，点此重试"});
+  }
+  period.onfocus=list;period.hidden=owner!=="宁欣";
+  restore();list();
+  return {card,owner,update(records,ok,reset=false){
+    ready=ok;
+    if(records)current=wecomStats(records);
+    if(reset){listed=false;list()}
+    if(!id){if(reset)restore();else render()}
+  },restore};
+}
+window.mountWecom=(box,records)=>{
+  reportDraft();
+  if(boardReport?.owner!==username)boardReport=wecomPanel();
+  box.append(boardReport.card);
+  boardReport.update(records,synced);
+  boardReport.restore();
+};
+window.wecomSync=records=>{
+  if(!canWrite())return;
+  reportDraft();
+  synced=!!records;
+  if(!records){if(boardReport?.owner===username){boardReport.card.dataset.stale="1";boardReport.update(null,false)}fishReport?.(null,false);return}
+  const key=records.filter(r=>r.deleted&&!r.counts).map(r=>r.id).sort().join(",");
+  const reset=closedKey!==null&&closedKey!==key;
+  closedKey=key;
+  if(reset)reportDrafts.delete("");
+  if(boardReport?.owner===username&&(!boardReport.card.isConnected||reset||boardReport.card.dataset.stale)){
+    boardReport.update(records,true,reset);delete boardReport.card.dataset.stale;
+  }
+  fishReport?.(records,reset);
+};
+if(typeof document!=="undefined"){
+  setInterval(()=>{
+    if(document.hidden||!canWrite())return;
+    if(!el("board").hidden&&boardReport?.card.isConnected||!el("fish").hidden&&fishReport)refreshShared(true);
+  },10000);
+}
 window.openShipment=function(host){
   if(!canWrite()){host.textContent="当前账号无条码报表权限。";return}
+  reportDraft();
   const owner=username;
   const node=(tag,text="")=>Object.assign(document.createElement(tag),{textContent:text});
   const panel=node("section"),line=node("div"),preview=node("article"),text=node("pre");
@@ -93,53 +250,34 @@ window.openShipment=function(host){
   const tabs=node("div"),ranking=node("button","TOP5"),overkill=node("button","过杀");
   tabs.className="inspectLine";
   ranking.type=overkill.type="button";
-  const wecom=node("button","企微报表"),extra=node("div"),items=node("button","复制32项");
-  wecom.type=items.type="button";
-  extra.className="inspectLine";
-  const fields=["漏杀数","开班速率","装箱速率"].map((title,i)=>{
-    const field=node("input"),wrap=node("label",title);
-    field.inputMode=i?"decimal":"numeric";
-    field.placeholder="请填写";
-    field.oninput=render;
-    wrap.append(field);
-    extra.append(wrap);
-    return field;
-  });
+  const wecom=node("button","企微报表"),wc=wecomPanel();
+  wecom.type="button";
   tabs.append(ranking,overkill,wecom);
-  panel.append(tabs,line,label,extra,preview,copy,items);
+  panel.append(tabs,line,label,preview,copy,wc.card);
   let showOverkill=false,isWecom=false;
-  wecom.onclick=()=>{isWecom=true;showOverkill=false;render()};
-  ranking.onclick=()=>{isWecom=false;showOverkill=false;render()};
-  overkill.onclick=()=>{isWecom=false;showOverkill=true;render()};
+  function switchTab(type){
+    isWecom=type===2;showOverkill=type===1;
+    destination.value=reportDraft().direction;good.value=reportDraft().good;
+    if(isWecom)wc.restore();
+    render();
+  }
+  wecom.onclick=()=>switchTab(2);
+  ranking.onclick=()=>switchTab(0);
+  overkill.onclick=()=>switchTab(1);
+  good.oninput=()=>{reportDraft().good=good.value;render()};
+  destination.onchange=()=>{reportDraft().direction=destination.value;render()};
   host.replaceChildren(panel);
   let stats;
-  const valid=()=>owner===username&&host.contains(panel);
+  const valid=()=>owner===username&&host.contains(panel)&&panel.isConnected;
   function render(){
     copy.textContent=showOverkill?"复制过杀报表":"复制报表";
-    label.hidden=showOverkill;
+    label.hidden=showOverkill||isWecom;
+    line.hidden=preview.hidden=copy.hidden=isWecom;
+    wc.card.hidden=!isWecom;
     ranking.setAttribute("aria-pressed",String(!isWecom&&!showOverkill));
     overkill.setAttribute("aria-pressed",String(showOverkill));
     wecom.setAttribute("aria-pressed",String(isWecom));
-    extra.style.display=isWecom?"":"none";
-    items.style.display=isWecom?"":"none";
-    items.disabled=!stats;
-    items.textContent="复制32项";
-    if(isWecom){
-      copy.textContent="复制50列 · 从刻码批次粘贴";
-      const row=stats?wecomRow(stats,destination.value,good.value.trim(),...fields.map(f=>f.value.trim())):"";
-      text.textContent=row;
-      text.hidden=copy.disabled=!row;
-      if(stats){
-        const {lots,total,over,counts}=stats;
-        const n=over.film+over.shell;
-        const diff=total-wecomItems(counts).reduce((a,b)=>a+b,0);
-        note.textContent="本期已保存条码，不分班次 · "+(lots.slice(0,2).join("/")||"未识别批次")+" · 不良 "+total+" · 过杀 "+n+" / "+(total+n)+
-          (over.missing?" · "+over.missing+" 轮未填过杀，仅合计已知数量":"")+
-          (diff?" · 注意：有 "+diff+" 件未计入企微小项":"")+
-          (row?" · 抽检优率 "+row.split("\t")[9]:" · 请检查批次、良品数、漏杀数和两项速率，抽检总数须大于零");
-      }
-      return;
-    }
+    if(isWecom)return;
     let value="";
     if(stats){
       const args=[stats,destination.value,shift.value];
@@ -154,27 +292,19 @@ window.openShipment=function(host){
         (value?"":" 抽检总数为 0，暂无法计算过杀率。");
     }else if(stats)note.textContent="本期已保存条码 "+stats.total+" 件 · 班次仅用于标题"+(value?"":"。请输入非负整数，投入数须大于 0。");
   }
+  fishReport=(rows,reset)=>{
+    if(!valid()){fishReport=null;return}
+    stats=rows?shipmentStats(rows):null;
+    wc.update(rows,!!rows,reset);
+    if(reset){good.value="";destination.value="BBA"}
+    if(!rows)note.textContent="同步失败，请刷新重试。";
+    render();
+  };
   refresh.onclick=async()=>{
     refresh.disabled=true;
-    stats=null;
-    render();
-    note.textContent="正在读取本期条码…";
-    try{
-      const response=await fetch("/api/rounds",{cache:"no-store",headers:{Authorization:"Bearer "+sessionStorage.getItem(tokenKey)}});
-      if(!response.ok)throw Error();
-      const rows=await response.json();
-      if(!valid())return;
-      stats=shipmentStats(rows);
-      render();
-    }catch{note.textContent="读取失败，请点击刷新重试。"}
-    finally{refresh.disabled=false}
+    try{await refreshShared()}finally{refresh.disabled=false}
   };
-  items.onclick=async()=>{
-    if(!valid()||!isWecom||!stats)return;
-    const row=wecomItems(stats.counts).join("\t");
-    try{await navigator.clipboard.writeText(row);items.textContent="已复制32项"}
-    catch{text.hidden=false;text.textContent=row;items.textContent="请长按复制32项"}
-  };
+  switchTab(0);
   copy.onclick=async()=>{
     if(!valid())return;
     render();
