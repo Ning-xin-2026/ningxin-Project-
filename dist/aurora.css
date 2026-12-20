@@ -150,3 +150,26 @@ body:has(#home[hidden]) #releaseNav{display:none}
 #damageChoices .scanLink:hover,#damageChoices .scanLink:focus-visible{background:#e5fffb;color:#062e3b}
 #damageChoices .scanLink:active{background:#80ddce;color:#062e3b}
 @media(max-width:600px){#damageChoices{grid-template-columns:minmax(0,1fr)}}
+
+/* 企微报表沿用汇总盘明细表，公式列只预览，复制时保留空位。 */
+.wcPanel{min-width:0;max-width:100%;display:grid;gap:14px}
+.wcPanel [hidden],.wcPanel[hidden],.inspectPanel [hidden]{display:none!important}
+.wcHead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.wcHead h2{margin:0 auto 0 0;font-size:20px;color:#f4fcff}
+.wcPanel .wcHead button{min-height:42px;width:auto;margin:0;border:1px solid #86d3da75;background:#113a4e;color:#edfffd;font-size:14px;padding:8px 14px;border-radius:12px}
+.wcPanel .wcHead .wcPrimary{background:#adf5e8;color:#062d39}
+.wcPanel button:disabled{opacity:.62;cursor:not-allowed}
+.wcFields{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.wcPanel .wcFields label{display:grid;gap:6px;min-width:0;color:#def9ff;font-size:14px;margin:0}
+.wcPanel select,.wcPanel input,.wcPanel textarea{min-width:0;width:100%;box-sizing:border-box;font-size:16px;padding:10px;background:#082737;color:#f8ffff;border:1px solid #8ed1db80;border-radius:10px;margin:0}
+.wcPanel>select{max-width:340px}
+.wcPanel input::placeholder{color:#a4c5d0}
+.wcPanel .wcNote,.wcPanel .wcStatus{font-size:14px;line-height:1.6;color:#c7e6f4}
+.wcPanel .wcStatus{color:#afffee}
+.wcPanel .boardScroll{min-width:0;max-width:100%}
+.wcPanel table{width:max-content}
+.wcPanel .detailTable td{width:112px;max-width:112px;overflow-wrap:anywhere;white-space:normal}
+.wcPanel .detailTable tr:last-child td{color:#b1ffed;font-weight:700}
+.wcPanel .detailTable tr>:first-child{min-width:58px;z-index:1}
+@media(max-width:850px){.wcFields{grid-template-columns:repeat(2,minmax(0,1fr))}.wcFields label:first-child{grid-column:1/-1}}
+@media(max-width:520px){.wcPanel{padding:12px;gap:10px}.wcPanel .wcHead{gap:5px}.wcPanel .wcHead button{padding:7px;font-size:13px}.wcHead h2{font-size:17px}.wcPanel .wcHead .wcPrimary{order:1}.wcPanel .wcHead button:not(.wcPrimary){order:2}}
