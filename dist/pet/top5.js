@@ -88,7 +88,10 @@ function reportDraft(id=""){
     boardReport=null;fishReport=null;
     activeOwner=username;reportDrafts.clear();closedKey=null;synced=false;
   }
-  if(!reportDrafts.has(id))reportDrafts.set(id,{direction:"BBA",good:"",miss:"",start:"",pack:""});
+  if(!reportDrafts.has(id)){
+    const now=reportShift(Date.now());
+    reportDrafts.set(id,{direction:"BBA",good:"",miss:"",start:"",pack:"",shiftKey:now.date+now.shift});
+  }
   return reportDrafts.get(id);
 }
 function wecomStats(records,archive=false){
@@ -227,7 +230,7 @@ window.wecomSync=records=>{
   const key=records.filter(r=>r.deleted&&!r.counts).map(r=>r.id).sort().join(",");
   const reset=closedKey!==null&&closedKey!==key;
   closedKey=key;
-  if(reset)reportDrafts.delete("");
+  if(reset)for(const k of reportDrafts.keys())if(!k||k.startsWith("miss:"))reportDrafts.delete(k);
   if(boardReport?.owner===username&&(!boardReport.card.isConnected||reset||boardReport.card.dataset.stale)){
     boardReport.update(records,true,reset);delete boardReport.card.dataset.stale;
   }
@@ -281,14 +284,29 @@ window.openShipment=function(host){
   date.type="date";
   date.value=reportShift(Date.now(),shift.value).date;
   let customDate=false;
-  date.oninput=()=>{customDate=true;render()};
+  // 本期当班和企微共用输入。补报其他班次时，只取该日期、班次的独立草稿。
+  function selectedDraft(){
+    const current=reportDraft();
+    if(!isMiss)return current;
+    const key=date.value+shift.value;
+    if(current.shiftKey===key)return current;
+    const draft=reportDraft("miss:"+key);
+    if(!draft.initialized){draft.direction=current.direction;draft.initialized=true}
+    return draft;
+  }
+  function restoreFields(){
+    const draft=selectedDraft();
+    miss.value=draft.miss;destination.value=draft.direction;good.value=draft.good;
+  }
+  date.oninput=()=>{customDate=true;restoreFields();render()};
   shift.onchange=()=>{
     if(!customDate)date.value=reportShift(Date.now(),shift.value).date;
+    restoreFields();
     render();
   };
   miss.inputMode="numeric";
   miss.placeholder="请输入漏杀数量，没有填 0";
-  miss.oninput=()=>{reportDraft().miss=miss.value;render()};
+  miss.oninput=()=>{selectedDraft().miss=miss.value;render()};
   dayLabel.append(date);missLabel.append(miss);
   tabs.classList.add("shipmentTabs");
   tabs.append(ranking,overkill,missed,wecom);
@@ -296,8 +314,7 @@ window.openShipment=function(host){
   let showOverkill=false,isWecom=false,isMiss=false;
   function switchTab(type){
     isWecom=type===2;showOverkill=type===1;isMiss=type===3;
-    miss.value=reportDraft().miss;
-    destination.value=reportDraft().direction;good.value=reportDraft().good;
+    restoreFields();
     if(isWecom)wc.restore();
     render();
   }
@@ -305,8 +322,8 @@ window.openShipment=function(host){
   wecom.onclick=()=>switchTab(2);
   ranking.onclick=()=>switchTab(0);
   overkill.onclick=()=>switchTab(1);
-  good.oninput=()=>{reportDraft().good=good.value;render()};
-  destination.onchange=()=>{reportDraft().direction=destination.value;render()};
+  good.oninput=()=>{selectedDraft().good=good.value;render()};
+  destination.onchange=()=>{selectedDraft().direction=destination.value;render()};
   host.replaceChildren(panel);
   let stats;
   const valid=()=>owner===username&&host.contains(panel)&&panel.isConnected;
@@ -324,7 +341,7 @@ window.openShipment=function(host){
     let value="";
     if(isMiss){
       value=missReport(destination.value,shift.value,good.value.trim(),miss.value.trim(),date.value);
-      note.textContent=(destination.value==="欧洲"?"欧洲 · 良品翻包数 ÷ 2 ＋ 漏杀总数":"BBA · 良品翻包数 ＋ 漏杀总数")+
+      note.textContent=(selectedDraft()===reportDraft()?"本期共享 · ":"独立补报 · ")+(destination.value==="欧洲"?"欧洲 · 良品翻包数 ÷ 2 ＋ 漏杀总数":"BBA · 良品翻包数 ＋ 漏杀总数")+
         (value?"":"。请选择日期，填写非负整数，抽检总数须大于 0。");
     }else if(stats){
       const args=[stats,destination.value,shift.value];
@@ -344,7 +361,7 @@ window.openShipment=function(host){
     if(!valid()){fishReport=null;return}
     stats=rows?shipmentStats(rows):null;
     wc.update(rows,!!rows,reset);
-    if(reset){good.value=miss.value="";destination.value="BBA";customDate=false;date.value=reportShift(Date.now(),shift.value).date}
+    if(reset){customDate=false;shift.value=reportShift(Date.now()).shift;date.value=reportShift(Date.now(),shift.value).date;restoreFields()}
     if(!rows)note.textContent="同步失败，请刷新重试。";
     render();
   };
