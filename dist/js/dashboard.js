@@ -212,6 +212,7 @@ function gradedShellStats(rows,id){
 }
 function renderBoard(demo = false) {
   const box = el("breakdown");
+  const focus=box.contains(document.activeElement)?document.activeElement:null;
   box.replaceChildren();
   try {
     const rows = readRows();
@@ -376,6 +377,7 @@ function renderBoard(demo = false) {
     box.append(ranks,charts);
     if(extra.childElementCount)box.append(extra);
     box.append(detail);
+    if(!demo && canWrite())window.mountWecom?.(box,rows.map(row=>row.record));
     if(!demo){
       const totals=overkillTotals(rows.map(row=>row.record));
       const card=boardNode("section",null,"panel overkillTotals");
@@ -386,6 +388,7 @@ function renderBoard(demo = false) {
       }
       if(totals.missing)card.append(boardNode("small",totals.missing+" 轮旧记录未填过杀数量，合计仅含已知件数。"));
       box.append(card);
+      if(focus?.isConnected)focus.focus({preventScroll:true});
     }
   } catch {
     el("boardTotal").textContent = "无法读取本机记录。";
