@@ -36,3 +36,12 @@ test("过杀按本期已保存条码与两类过杀计算，跨夜使用开班�
   assert.match(report([{codes:{1:["A"]},filmOverkill:1,shellOverkill:1}]),/总过杀率：666667ppm/);
   assert.match(report([{codes:{1:["A"]},filmOverkill:0,shellOverkill:0}]),/总过杀率：0ppm/);
 });
+test("企微按件数计入无码补录，保留公式占位，样例 50 列与 32 小项一致",()=>{
+ const {wecomRow,wecomStats}=Function("window","names","sum",read("js/dashboard.js").split("// 占比分母")[0]+read("js/catalog-seed.js").slice(read("js/catalog-seed.js").indexOf("function roundOverkill"))+read("pet/top5.js")+";return {wecomRow,wecomStats}")({},Array(36).fill("测试"),a=>a.reduce((n,v)=>n+v,0));
+ const counts=[13,0,10,2,6,66,1,2,3,13,11,3,31,286,2,0,0,3,10,75,0,1,0,0,4,1,0,3,0,0,0,0,0,0,1,0];
+ const data=wecomStats([{counts,lots:{GBF:4,GBG:8,GAR:2},filmOverkill:200,shellOverkill:45},{deleted:true,counts}],true);
+ const row=direction=>wecomRow(data,direction,"80100","14","21","30").split("\t");
+ assert.deepEqual(row("欧洲"),"GBG/GBF 80647 80100 _ _ _ _ _ 0 99.97% 792 245 _ _ 14 _ 21 30 13 11 3 31 286 2 0 0 3 10 75 0 0 13 0 10 2 6 66 1 2 3 1 0 0 4 1 0 3 0 0 1".replaceAll("_","").split(" "));
+ assert.equal(row("BBA")[9],"99.98%");
+ assert.equal(wecomStats([{counts:[3],codes:{1:["未知","0ZZCE11431B00SGBG0000001"]}}]).uncoded,2);
+});
