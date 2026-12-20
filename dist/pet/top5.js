@@ -49,6 +49,22 @@ function overkillReport({total,over},destination,shift,now){
     "壳体类不良过杀:"+over.shell+"pcs /"+ppm(over.shell),
     "总过杀率："+ppm(rejected)].join("\n");
 }
+// 与企微共用抽检分母。欧洲良品为奇数时保留半件，只在最终 PPM 取整。
+function sampledGood(direction,good){
+  return Number(good)/(direction==="欧洲"?2:1);
+}
+function missReport(direction,shift,good,miss,date){
+  if(![good,miss].every(x=>/^\d+$/.test(x)&&Number.isSafeInteger(+x))||
+    !/^\d{4}-\d{2}-\d{2}$/.test(date))return "";
+  const total=sampledGood(direction,good)+Number(miss);
+  if(!total||total>Number.MAX_SAFE_INTEGER)return "";
+  const [,month,day]=date.split("-").map(Number);
+  return ["G11-"+direction+"出货电芯抽检漏杀统计（目检翻包）",
+    "日期: "+month+"月"+day+"日 "+shift,
+    "抽检总数:"+total+"pcs",
+    "漏杀总数:"+Number(miss)+"pcs",
+    "漏杀率:"+Math.round(Number(miss)*1000000/total)+"PPM"].join("\n");
+}
 function wecomItems(counts){
   const ids=[10,11,12,13,14,15,16,17,18,19,20,0,21,1,2,3,4,5,6,7,8,9,22,0,24,25,26,27,28,0,0,35];
   return ids.map(id=>id?(counts[id-1]??0):0);
@@ -56,7 +72,7 @@ function wecomItems(counts){
 function wecomRow({total,counts,lots,over},direction,good,miss,start,pack){
   if(![good,miss].every(v=>/^\d+$/.test(v)&&Number.isSafeInteger(+v))||
      ![start,pack].every(v=>/^\d+(\.\d+)?$/.test(v)&&Number.isFinite(+v)))return "";
-  const base=direction==="欧洲"?+good/2:+good;
+  const base=sampledGood(direction,good);
   if(!lots.length||!Number.isSafeInteger(+good+total)||!(base+Number(miss)))return "";
   const rejected=over.film+over.shell;
   const rate=(100*base/(base+Number(miss))).toFixed(2)+"%";
@@ -132,7 +148,7 @@ function wecomPanel(){
     const full=ok?wecomRow(stats,direction,good,miss,start,pack):"";
     const items=stats?wecomItems(stats.counts):[];
     const total=stats?.total??0,over=stats?stats.over.shell+stats.over.film:0;
-    const base=+good/(direction==="欧洲"?2:1);
+    const base=sampledGood(direction,good);
     const rate=/^\d+$/.test(good)&&/^\d+$/.test(miss)&&base+(+miss)>0?(100*base/(base+(+miss))).toFixed(2)+"%":"";
     const preview=[stats?.lots.slice(0,2).join("/"),/^\d+$/.test(good)?+good+total:"",good,"公式","公式",total,sum(items.slice(0,13)),sum(items.slice(13,31)),0,rate,total+over,over,"公式","公式",miss,"公式",start,pack,...items];
     cells.forEach((cell,i)=>cell.textContent=ok?String(preview[i]??"")||"—":"—");
@@ -259,15 +275,33 @@ window.openShipment=function(host){
   ranking.type=overkill.type="button";
   const wecom=node("button","企微报表"),wc=wecomPanel();
   wecom.type="button";
-  tabs.append(ranking,overkill,wecom);
-  panel.append(tabs,line,label,preview,copy,wc.card);
-  let showOverkill=false,isWecom=false;
+  const missed=node("button","漏杀"),miss=node("input"),date=node("input");
+  const missLabel=node("label","漏杀总数（pcs）"),dayLabel=node("label","班次日期");
+  missed.type="button";
+  date.type="date";
+  date.value=reportShift(Date.now(),shift.value).date;
+  let customDate=false;
+  date.oninput=()=>{customDate=true;render()};
+  shift.onchange=()=>{
+    if(!customDate)date.value=reportShift(Date.now(),shift.value).date;
+    render();
+  };
+  miss.inputMode="numeric";
+  miss.placeholder="请输入漏杀数量，没有填 0";
+  miss.oninput=()=>{reportDraft().miss=miss.value;render()};
+  dayLabel.append(date);missLabel.append(miss);
+  tabs.classList.add("shipmentTabs");
+  tabs.append(ranking,overkill,missed,wecom);
+  panel.append(tabs,line,dayLabel,label,missLabel,preview,copy,wc.card);
+  let showOverkill=false,isWecom=false,isMiss=false;
   function switchTab(type){
-    isWecom=type===2;showOverkill=type===1;
+    isWecom=type===2;showOverkill=type===1;isMiss=type===3;
+    miss.value=reportDraft().miss;
     destination.value=reportDraft().direction;good.value=reportDraft().good;
     if(isWecom)wc.restore();
     render();
   }
+  missed.onclick=()=>switchTab(3);
   wecom.onclick=()=>switchTab(2);
   ranking.onclick=()=>switchTab(0);
   overkill.onclick=()=>switchTab(1);
@@ -277,21 +311,28 @@ window.openShipment=function(host){
   let stats;
   const valid=()=>owner===username&&host.contains(panel)&&panel.isConnected;
   function render(){
-    copy.textContent=showOverkill?"复制过杀报表":"复制报表";
+    dayLabel.hidden=missLabel.hidden=!isMiss;
+    missed.setAttribute("aria-pressed",String(isMiss));
+    copy.textContent=isMiss?"复制漏杀报表":showOverkill?"复制过杀报表":"复制报表";
     label.hidden=showOverkill||isWecom;
     line.hidden=preview.hidden=copy.hidden=isWecom;
     wc.card.hidden=!isWecom;
-    ranking.setAttribute("aria-pressed",String(!isWecom&&!showOverkill));
+    ranking.setAttribute("aria-pressed",String(!isWecom&&!showOverkill&&!isMiss));
     overkill.setAttribute("aria-pressed",String(showOverkill));
     wecom.setAttribute("aria-pressed",String(isWecom));
     if(isWecom)return;
     let value="";
-    if(stats){
+    if(isMiss){
+      value=missReport(destination.value,shift.value,good.value.trim(),miss.value.trim(),date.value);
+      note.textContent=(destination.value==="欧洲"?"欧洲 · 良品翻包数 ÷ 2 ＋ 漏杀总数":"BBA · 良品翻包数 ＋ 漏杀总数")+
+        (value?"":"。请选择日期，填写非负整数，抽检总数须大于 0。");
+    }else if(stats){
       const args=[stats,destination.value,shift.value];
       value=showOverkill?overkillReport(...args,Date.now()):shipmentText(...args,good.value.trim(),Date.now());
     }
     text.textContent=value;
     text.hidden=copy.disabled=!value;
+    if(isMiss)return;
     if(stats&&showOverkill){
       const missing=stats.over.missing;
       note.textContent="本期扫码不良 "+stats.total+" 件 · 班次不筛选记录"+
@@ -303,7 +344,7 @@ window.openShipment=function(host){
     if(!valid()){fishReport=null;return}
     stats=rows?shipmentStats(rows):null;
     wc.update(rows,!!rows,reset);
-    if(reset){good.value="";destination.value="BBA"}
+    if(reset){good.value=miss.value="";destination.value="BBA";customDate=false;date.value=reportShift(Date.now(),shift.value).date}
     if(!rows)note.textContent="同步失败，请刷新重试。";
     render();
   };
