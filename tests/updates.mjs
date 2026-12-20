@@ -5,7 +5,7 @@ import {readFileSync} from "node:fs";
 test("顶栏下方直接包含可展开的更新记录，无需脚本生成", () => {
   const html = readFileSync("dist/index.html","utf8");
   assert.equal(html.match(/id="releaseNav"/g)?.length, 1);
-  assert.match(html, /<header id="workspaceHeader"[^]*?<\/header>\s*<!-- updates-start -->\s*<nav id="releaseNav"[^>]*>\s*<details>\s*<summary><b>更新记录<\/b>[^]*?AURORA 冰原工作台<\/span><\/summary>[^]*?<\/nav>\s*<!-- updates-end -->\s*<main>/);
+  assert.match(html, /<header id="workspaceHeader"[^]*?<\/header>\s*<!-- updates-start -->\s*<nav id="releaseNav"[^>]*>\s*<details>\s*<summary><b>更新记录<\/b><time datetime="(\d{4}-\d{2}-\d{2})">(\d{2}\.\d{2})<\/time><span>[^<]+<\/span><\/summary>\s*<ol>\s*<li><time datetime="\1">\2<\/time>[^]*?<\/nav>\s*<!-- updates-end -->\s*<main>/);
   assert.match(html, /href="updates.css\?v=visible2"[^]*?<\/head>/);
   assert.doesNotMatch(readFileSync("dist/js/updates.js","utf8"),/boardNode|createElement/);
 });
