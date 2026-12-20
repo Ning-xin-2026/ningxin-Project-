@@ -18,7 +18,7 @@ function shipmentStats(records){
   }
   const {total,top}=boardStats([{record:{counts}}]);
   const lots=[...batches].sort(([a,n],[b,m])=>m-n||a.localeCompare(b)).slice(0,3).map(([key])=>key);
-  return {total,top,lots,over:overkillTotals(records.filter(Boolean))};
+  return {total,top,lots,counts,over:overkillTotals(records.filter(Boolean))};
 }
 function shipmentText({total,top,lots},destination,shift,good,now){
   const input=Number(good)+total;
@@ -49,6 +49,21 @@ function overkillReport({total,over},destination,shift,now){
     "壳体类不良过杀:"+over.shell+"pcs /"+ppm(over.shell),
     "总过杀率："+ppm(rejected)].join("\n");
 }
+function wecomItems(counts){
+  const ids=[10,11,12,13,14,15,16,17,18,19,20,0,21,1,2,3,4,5,6,7,8,9,22,0,24,25,26,27,28,0,0,35];
+  return ids.map(id=>id?(counts[id-1]??0):0);
+}
+function wecomRow({total,counts,lots,over},direction,good,miss,start,pack){
+  if(![good,miss].every(v=>/^\d+$/.test(v)&&Number.isSafeInteger(+v))||
+     ![start,pack].every(v=>/^\d+(\.\d+)?$/.test(v)&&Number.isFinite(+v)))return "";
+  const base=direction==="欧洲"?+good/2:+good;
+  if(!lots.length||!Number.isSafeInteger(+good+total)||!(base+Number(miss)))return "";
+  const rejected=over.film+over.shell;
+  const rate=(100*base/(base+Number(miss))).toFixed(2)+"%";
+  // 企微第5至54列，公式列也占一个位置。
+  return [lots.slice(0,2).join("/"),+good+total,+good,"","","","","",0,rate,
+    total+rejected,rejected,"","",+miss,"",start,pack,...wecomItems(counts)].join("\t");
+}
 window.openShipment=function(host){
   if(!canWrite()){host.textContent="当前账号无条码报表权限。";return}
   const owner=username;
@@ -78,19 +93,53 @@ window.openShipment=function(host){
   const tabs=node("div"),ranking=node("button","TOP5"),overkill=node("button","过杀");
   tabs.className="inspectLine";
   ranking.type=overkill.type="button";
-  tabs.append(ranking,overkill);
-  panel.append(tabs,line,label,preview,copy);
-  let showOverkill=false;
-  ranking.onclick=()=>{showOverkill=false;render()};
-  overkill.onclick=()=>{showOverkill=true;render()};
+  const wecom=node("button","企微报表"),extra=node("div"),items=node("button","复制32项");
+  wecom.type=items.type="button";
+  extra.className="inspectLine";
+  const fields=["漏杀数","开班速率","装箱速率"].map((title,i)=>{
+    const field=node("input"),wrap=node("label",title);
+    field.inputMode=i?"decimal":"numeric";
+    field.placeholder="请填写";
+    field.oninput=render;
+    wrap.append(field);
+    extra.append(wrap);
+    return field;
+  });
+  tabs.append(ranking,overkill,wecom);
+  panel.append(tabs,line,label,extra,preview,copy,items);
+  let showOverkill=false,isWecom=false;
+  wecom.onclick=()=>{isWecom=true;showOverkill=false;render()};
+  ranking.onclick=()=>{isWecom=false;showOverkill=false;render()};
+  overkill.onclick=()=>{isWecom=false;showOverkill=true;render()};
   host.replaceChildren(panel);
   let stats;
   const valid=()=>owner===username&&host.contains(panel);
   function render(){
     copy.textContent=showOverkill?"复制过杀报表":"复制报表";
     label.hidden=showOverkill;
-    ranking.setAttribute("aria-pressed",String(!showOverkill));
+    ranking.setAttribute("aria-pressed",String(!isWecom&&!showOverkill));
     overkill.setAttribute("aria-pressed",String(showOverkill));
+    wecom.setAttribute("aria-pressed",String(isWecom));
+    extra.style.display=isWecom?"":"none";
+    items.style.display=isWecom?"":"none";
+    items.disabled=!stats;
+    items.textContent="复制32项";
+    if(isWecom){
+      copy.textContent="复制50列 · 从刻码批次粘贴";
+      const row=stats?wecomRow(stats,destination.value,good.value.trim(),...fields.map(f=>f.value.trim())):"";
+      text.textContent=row;
+      text.hidden=copy.disabled=!row;
+      if(stats){
+        const {lots,total,over,counts}=stats;
+        const n=over.film+over.shell;
+        const diff=total-wecomItems(counts).reduce((a,b)=>a+b,0);
+        note.textContent="本期已保存条码，不分班次 · "+(lots.slice(0,2).join("/")||"未识别批次")+" · 不良 "+total+" · 过杀 "+n+" / "+(total+n)+
+          (over.missing?" · "+over.missing+" 轮未填过杀，仅合计已知数量":"")+
+          (diff?" · 注意：有 "+diff+" 件未计入企微小项":"")+
+          (row?" · 抽检优率 "+row.split("\t")[9]:" · 请检查批次、良品数、漏杀数和两项速率，抽检总数须大于零");
+      }
+      return;
+    }
     let value="";
     if(stats){
       const args=[stats,destination.value,shift.value];
@@ -119,6 +168,12 @@ window.openShipment=function(host){
       render();
     }catch{note.textContent="读取失败，请点击刷新重试。"}
     finally{refresh.disabled=false}
+  };
+  items.onclick=async()=>{
+    if(!valid()||!isWecom||!stats)return;
+    const row=wecomItems(stats.counts).join("\t");
+    try{await navigator.clipboard.writeText(row);items.textContent="已复制32项"}
+    catch{text.hidden=false;text.textContent=row;items.textContent="请长按复制32项"}
   };
   copy.onclick=async()=>{
     if(!valid())return;
