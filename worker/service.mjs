@@ -67,6 +67,26 @@ export default {async fetch(request,env){
     if(path!==allowed && !canExport)return json({},403);
     }
   }
+  // 归档仅允许管理员查看，按归档 ID 读取，避免跨夜拆分；不返回原码或备注。
+  if(path==="/api/wecom-archive"){
+    if(request.method!=="GET")return json({},405);
+    const session=await auth(request,env,"/api/session");
+    if(!session.ok)return session;
+    if((await session.json()).name!=="宁欣")return json({},403);
+    const id=new URL(request.url).searchParams.get("id");
+    if(!id)return json((await env.DB.prepare("SELECT id,closed_at,pieces,rounds FROM closed_days ORDER BY closed_at DESC").all()).results);
+    const data=await env.DB.prepare("SELECT payload FROM closed_logs WHERE day_id=?").bind(id).all();
+    if(!data.results.length)return json({},404);
+    return json(data.results.map(({payload})=>{
+      const row=JSON.parse(payload),{film,shell}=roundOverkill(row);
+      const lots={};
+      for(const code of Object.values(row.codes||{}).flat()){
+        const lot=String(code).trim().toUpperCase().slice(14,17);
+        if(/^[A-Z0-9]{3}$/.test(lot))lots[lot]=(lots[lot]||0)+1;
+      }
+      return {counts:row.counts,lots,filmOverkill:film,shellOverkill:shell,time:row.time};
+    }));
+  }
   if(path==="/api/round-history")return roundHistory(request,env);
   if(path==="/api/barcode-check")return checkBarcodes(request,env);
   if(path==="/api/end-day")return endDay(request,env);
