@@ -137,8 +137,9 @@ function wecomPanel(){
     const preview=[stats?.lots.slice(0,2).join("/"),/^\d+$/.test(good)?+good+total:"",good,"公式","公式",total,sum(items.slice(0,13)),sum(items.slice(13,31)),0,rate,total+over,over,"公式","公式",miss,"公式",start,pack,...items];
     cells.forEach((cell,i)=>cell.textContent=ok?String(preview[i]??"")||"—":"—");
     const diff=total-sum(items);
+    const range=id&&history?history.dateRange:"";
     note.textContent=!ok?(loading?"正在读取归档…":id?"归档读取失败，请重新选择":"等待本期同步，请稍候或刷新") :
-      (id?"归档":"本期")+"不良 "+total+" 件 · 过杀 "+over+" 件 · 从「刻码批次」粘贴，公式列留空"+
+      (id?"归档 · "+range+" ":"本期")+"不良 "+total+" 件 · 过杀 "+over+" 件 · 从「刻码批次」粘贴，公式列留空"+
       (stats.uncoded>0?" · 含无码 "+stats.uncoded+" 件":"")+
       (diff?" · 注意："+diff+" 件未映射到企微小项":"")+
       (stats.over.missing?" · "+stats.over.missing+" 轮缺过杀，仅统计已知值":"");
@@ -168,6 +169,8 @@ function wecomPanel(){
       const data=await archive(id);
       if(ticket!==seq||owner!==username)return;
       history=wecomStats(data,true);
+      const dates=data.filter(r=>Number.isFinite(r.time)).map(r=>new Date(r.time+28800000).toISOString().slice(5,10)).sort();
+      history.dateRange=dates.length?dates[0]+(dates[0]===dates.at(-1)?"":" 至 "+dates.at(-1))+" 录入":"";
     }catch{if(ticket===seq)history=null}
     finally{if(ticket===seq&&owner===username){loading=false;render()}}
   };
@@ -179,7 +182,7 @@ function wecomPanel(){
       if(owner!==username)return;
       for(const day of days){
         if([...period.options].some(opt=>opt.value===day.id))continue;
-        const date=new Date(Number(day.closed_at)+28800000).toISOString().slice(0,16).replace("T"," ");
+        const date=new Date(Number(day.closed_at)+28800000).toISOString().slice(0,19).replace("T"," ");
         period.add(new Option("归档 "+date+" · "+day.pieces+" 件",day.id));
       }
     }).catch(()=>{listed=false;period.options[0].text="本期 · 归档列表加载失败，点此重试"});
@@ -215,9 +218,13 @@ window.wecomSync=records=>{
   fishReport?.(records,reset);
 };
 if(typeof document!=="undefined"){
+  document.getElementById("logout")?.addEventListener("click",()=>{
+    reportDrafts.clear();activeOwner="";closedKey=null;synced=false;
+    boardReport=null;fishReport=null;
+  });
   setInterval(()=>{
     if(document.hidden||!canWrite())return;
-    if(!el("board").hidden&&boardReport?.card.isConnected||!el("fish").hidden&&fishReport)refreshShared(true);
+    if((!el("board").hidden&&boardReport?.card.isConnected)||(!el("fish").hidden&&fishReport))refreshShared(true);
   },10000);
 }
 window.openShipment=function(host){
