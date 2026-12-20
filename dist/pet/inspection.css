@@ -12,3 +12,6 @@
 #fish .inspectPanel small{font-size:12px;margin:0}
 #fish .inspectPanel article{background:#fffffff0;border-radius:14px;padding:12px}
 #fish .inspectPanel pre{user-select:all;-webkit-user-select:all;font:clamp(12px,3.5vw,15px)/1.65 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px solid #bcc9d6;padding-top:8px;margin:8px 0 0}
+#fish .inspectPanel .shipmentTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(72px,1.25fr)}
+#fish .inspectPanel .shipmentTabs button{width:100%;margin:0}
+#fish .inspectPanel>label input[type=date]{box-sizing:border-box;min-width:0;width:100%;font-size:16px}
