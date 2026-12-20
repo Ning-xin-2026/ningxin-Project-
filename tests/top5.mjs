@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read=p=>readFileSync("dist/"+p,"utf8");
-const api=Function("window","names","sum",read("js/dashboard.js").split("// 占比分母")[0]+"\n"+read("js/catalog-seed.js").slice(read("js/catalog-seed.js").indexOf("function roundOverkill"))+"\n"+read("pet/handover.js")+"\n"+read("pet/top5.js")+"\nreturn {shipmentStats,shipmentText,overkillReport}")({},["绝缘膜破损","绝缘膜异物","极柱划痕","盖板划伤","负极焊接区划痕/非脏污类暗痕","其他","其他2","其他3","其他4","其他5"],a=>a.reduce((n,v)=>n+v,0));
+const api=Function("window","names","sum",read("js/dashboard.js").split("// 占比分母")[0]+"\n"+read("js/catalog-seed.js").slice(read("js/catalog-seed.js").indexOf("function roundOverkill"))+"\n"+read("pet/handover.js")+"\n"+read("pet/top5.js")+"\nreturn {shipmentStats,shipmentText,overkillReport,missReport}")({},["绝缘膜破损","绝缘膜异物","极柱划痕","盖板划伤","负极焊接区划痕/非脏污类暗痕","其他","其他2","其他3","其他4","其他5"],a=>a.reduce((n,v)=>n+v,0));
 test("本期跨班扫码数、前三批次、主项排名及投入数分母",()=>{
   const codes=(batch,n)=>Array.from({length:n},(_,i)=>"0ZZCE11431B00S"+batch+i);
   const old={codes:{1:codes("OLD",999)}};
@@ -44,4 +44,16 @@ test("企微按件数计入无码补录，保留公式占位，样例 50 列与 
  assert.deepEqual(row("欧洲"),"GBG/GBF 80647 80100 _ _ _ _ _ 0 99.97% 792 245 _ _ 14 _ 21 30 13 11 3 31 286 2 0 0 3 10 75 0 0 13 0 10 2 6 66 1 2 3 1 0 0 4 1 0 3 0 0 1".replaceAll("_","").split(" "));
  assert.equal(row("BBA")[9],"99.98%");
  assert.equal(wecomStats([{counts:[3],codes:{1:["未知","0ZZCE11431B00SGBG0000001"]}}]).uncoded,2);
+});
+test("漏杀复用企微抽检口径，方向、日期和零件数边界",()=>{
+ const report=(good,miss,direction="欧洲")=>api.missReport(direction,"夜班",good,miss,"2026-12-19");
+ assert.equal(report("67500","15"),`G11-欧洲出货电芯抽检漏杀统计（目检翻包）
+日期: 12月19日 夜班
+抽检总数:33765pcs
+漏杀总数:15pcs
+漏杀率:444PPM`);
+ assert.match(report("67500","15","BBA"),/67515pcs[\s\S]*222PPM/);
+ assert.match(report("101","0"),/50\.5pcs[\s\S]*:0PPM/);
+ for(const v of ["","-1","1.5","1e3"])assert.equal(report("10",v),"");
+ assert.equal(report("0","0"),"");
 });
