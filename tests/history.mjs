@@ -106,3 +106,16 @@ test("生成后重新粘贴仍保留跨年发现日期",()=>{
  const x=api.pairReports(h+"\n"+t,new Set([name]),Date.parse("2026-12-17T10:00+08:00"));
  assert.deepEqual([x.date,x.source,x.found,x.total],["2026-12-17","2026-12-17","2025-11-13",120]);
 });
+test("企微归档限管理员并仅返回批次统计，按归档 ID 隔离",async()=>{
+ const {sqlite,call,admin,user}=await setup();
+ const path="wecom-archive";
+ assert.equal((await call(path,user))[0],403);
+ assert.notEqual((await call(path,""))[0],200);
+ sqlite.prepare("INSERT INTO closed_days VALUES(?,?,?,?,?,?)").run("sample",1797697000000,"宁欣",1,3,2);
+ sqlite.prepare("INSERT INTO closed_logs VALUES(?,?,?)").run("r","sample",JSON.stringify({
+   counts:[3],codes:{1:["0ZZCE11431B00SGBG0000001","0ZZCE11431B00SGBG0000002"]},note:"private",filmOverkill:3,shellOverkill:2
+ }));
+ assert.equal((await call(path,admin))[1][0].pieces,3);
+ assert.equal((await call(path+"?id=missing",admin))[0],404);
+ assert.deepEqual((await call(path+"?id=sample",admin))[1],[{counts:[3],lots:{GBG:2},filmOverkill:3,shellOverkill:2}]);
+});
