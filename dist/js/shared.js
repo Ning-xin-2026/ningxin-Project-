@@ -67,7 +67,7 @@ let refreshSequence = 0;
 function roundRaw(key) {
   return sharedRows.has(key) ? sharedRows.get(key) : localStorage.getItem(key);
 }
-async function refreshShared() {
+async function refreshShared(poll=false) {
   const sequence = ++refreshSequence;
   const identity = username;
   try {
@@ -77,7 +77,12 @@ async function refreshShared() {
     if (!response.ok) throw Error();
     const rows = await response.json();
     if (sequence !== refreshSequence || username !== identity) return;
-    sharedRows = new Map(rows.map(r => [rowPrefix+r.id, r.deleted ? null : JSON.stringify(r)]));
+    const nextRows=new Map(rows.map(r => [rowPrefix+r.id, r.deleted ? null : JSON.stringify(r)]));
+    const unchanged=poll===true && nextRows.size===sharedRows.size &&
+      [...nextRows].every(([key,value])=>sharedRows.get(key)===value);
+    sharedRows=nextRows;
+    window.wecomSync?.(rows);
+    if(unchanged)return;
     window.auroraUpdate?.(rows);
     showBatchNotice(rows);
     updatePeriodAlert(rows);
@@ -86,6 +91,7 @@ async function refreshShared() {
     if (!el("board").hidden) renderBoard();
   } catch {
     if(sequence!==refreshSequence || username!==identity)return;
+    window.wecomSync?.(null);
     window.auroraUpdate?.(null);
     el("syncNotice").textContent = "共享记录读取失败，请刷新重试。";
     if(identity==="建军" && !el("board").hidden){
