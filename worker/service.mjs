@@ -42,6 +42,8 @@ export default {async fetch(request,env){
       if(name==="建军" && path==="/api/rounds"){
         const counts=[], forms=Array(subtypeNames[14].length).fill(0);
         const positions=Array(filmPositions.length).fill(0);
+        // 仅下发各线体的汇总数，不向汇总账号暴露轮次或条码。
+        const lines=Array.from({length:3},()=>({total:0,points:0,positions:filmPositions.map(()=>0)}));
         const linePoints={count:0,other:0,positions:Array(filmPositions.length).fill(0)};
         const shellTotals=Object.fromEntries([6,28,35,36].map(id=>[id,Array(subtypeNames[id].length).fill(0)]));
         const activeRows=await liveRows(env);
@@ -53,12 +55,17 @@ export default {async fetch(request,env){
             if(type>0&&type<=shellTotals[id].length)shellTotals[id][type-1]++;
           }
           row.counts.forEach((count,index)=>{counts[index]=(counts[index]||0)+count;});
+          const line=lines[row.blackBoxLine===true?0:row.blackBoxLine===false?1:2];
+          line.total+=row.counts[13]||0;
           for(const code of row.codes?.[14]||[]){
             const key="code:"+code;
             const shape=(row.damageTypes?.[key]||0)-1;
             const position=filmPositions.indexOf(row.positions?.[key]);
             if(shape>=0 && shape<forms.length)forms[shape]++;
-            if(shape===0 && position>=0)positions[position]++;
+            if(shape===0){
+              line.points++;
+              if(position>=0){positions[position]++;line.positions[position]++;}
+            }
             if(shape===0 && row.blackBoxLine===false)linePoints.other++;
             if(shape===0 && row.blackBoxLine===true){
               linePoints.count++;
@@ -66,7 +73,7 @@ export default {async fetch(request,env){
             }
           }
         }
-        return json([{id:"summary",counts,filmOverkill:over.film,shellOverkill:over.shell,overkillMissing:over.missing,filmTotals:{forms,positions,linePoints},shellTotals}]);
+        return json([{id:"summary",counts,filmOverkill:over.film,shellOverkill:over.shell,overkillMissing:over.missing,filmTotals:{forms,positions,linePoints,lines},shellTotals}]);
       }
       const allowed=name==="建军" ? "/api/catalog" : "/api/table-view";
       const canExport = name === "丁工" && request.method === "GET" && ["/api/excel/log", "/api/excel/codes"].includes(path);

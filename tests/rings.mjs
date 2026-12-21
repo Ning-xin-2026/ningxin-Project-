@@ -90,3 +90,12 @@ test("黑色不良品箱整轮归属，点状来源和位置使用不同分母�
  selected.record.blackBoxLine=false;
  assert.equal(pair([selected,other])[1].count,0);
 });
+
+test("线体对比区分全部破损、点状、未标位置与无归属轮次",()=>{
+ const stats=Function("sum",seed.slice(seed.indexOf("const subtypeNames="))+read("dist/js/dashboard.js")+"\nreturn lineBreakdown")(ns=>ns.reduce((a,b)=>a+b,0));
+ const make=(n,flag,pos)=>({record:{counts:[...Array(13).fill(0),n],blackBoxLine:flag,codes:{14:["x","y"]},damageTypes:{"code:x":1,"code:y":2},positions:{"code:x":pos}}});
+ const lines=stats([make(4,true,"上"),make(2,false,"下"),make(3,undefined)]);
+ assert.deepEqual(lines.map(x=>[x.total,x.points,...x.positions]),[[4,1,1,0,0],[2,1,0,0,1],[3,1,0,0,0]]);
+ assert.deepEqual(stats([{record:{filmTotals:{lines}}}]),lines);
+ assert.deepEqual(stats([]).map(x=>x.total),[0,0,0]);
+});
