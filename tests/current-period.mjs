@@ -49,7 +49,10 @@ const changeLine=async (record,flag)=>{
  return api.rounds(request,env,"/api/rounds/"+id);
 };
 assert.equal((await changeLine(revised,"false")).status,400);
-const marked=await (await changeLine(revised,true)).json();
+assert.equal(revised.blackBoxLine,undefined);
+const preserved=await (await changeLine(revised,false)).json();
+assert.equal(preserved.blackBoxLine,undefined);
+const marked=await (await changeLine(preserved,true)).json();
 assert.equal(marked.blackBoxLine,true);
 const legacyEdit=await (await changeLine(marked,undefined)).json();
 assert.equal(legacyEdit.blackBoxLine,true);

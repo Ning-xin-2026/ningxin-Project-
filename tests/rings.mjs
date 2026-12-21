@@ -76,12 +76,13 @@ test("黑色不良品箱整轮归属，点状来源和位置使用不同分母�
  return {record:{counts,blackBoxLine:flag,codes:{14:codes},
    damageTypes:Object.fromEntries(codes.map((c,i)=>["code:"+c,i===n?2:1])),
    positions:Object.fromEntries(codes.map((c,i)=>["code:"+c,i<40?"上":i<50?"中":"下"]))}}};
- const selected=make(80,true),other=make(150);
- const summary={record:{counts:[],filmTotals:{forms:[230,2],positions:[80,20,130],linePoints:{count:80,positions:[40,10,30]}}}};
+ const selected=make(80,true),other=make(30,false),legacy=make(120);
+ const summary={record:{counts:[],filmTotals:{forms:[230,3],positions:[110,20,100],linePoints:{count:80,other:30,positions:[40,10,30]}}}};
  const pair=rows=>specs(rows,232,[]).filter(r=>r.id.startsWith("ringLine"));
- for(const rows of [[selected,other],[summary]]){
+ for(const rows of [[selected,other,legacy],[summary]]){
    const [source,pos]=pair(rows);
-   assert.equal(source.count,230);assert.deepEqual(source.slices.map(x=>x.count),[80,150]);
+   assert.equal(source.count,230);assert.deepEqual(source.slices.map(x=>x.count),[80,30,120]);
+   assert.equal(source.slices[2].name,"未分类");
    assert.equal(pos.count,80);assert.deepEqual(pos.slices.map(x=>x.count),[40,10,30]);
  }
  delete selected.record.positions["code:0"];

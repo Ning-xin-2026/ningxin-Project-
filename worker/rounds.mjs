@@ -155,8 +155,9 @@ async function rounds(request,env,path){
     const now=Date.now();
     if(r.blackBoxLine!==undefined && typeof r.blackBoxLine!=="boolean")
       return json({message:"请重新选择所属线体"},400);
-    // 旧页面编辑时缺少该字段，保留原标记；明确取消时保存 false。
-    const blackBoxLine=r.blackBoxLine??(previous?.blackBoxLine===true);
+    // 缺少线体标记的历史轮次在修改其他内容时仍属未分类。
+    const blackBoxLine=previous && previous.blackBoxLine===undefined && r.blackBoxLine!==true
+      ? undefined : r.blackBoxLine??previous?.blackBoxLine;
     next={id,blackBoxLine,filmOverkill:r.filmOverkill,shellOverkill:r.shellOverkill,note:r.note||"",unknown:unknownBatches(r,previous,user.name,now),person:previous?.person||user.name,time:previous?.time||Date.now(),counts:r.counts,damageTypes:r.damageTypes||{},positions:r.positions||{},codes:r.codes||{},labels:r.labels||{},codeTimes:r.codeTimes||{},scanHits:r.scanHits||{},scanStarted:r.scanStarted||{}};
   }else if(request.method==="DELETE"&&previous){next={id,deleted:true};}
   else return json({},405);

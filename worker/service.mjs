@@ -42,7 +42,7 @@ export default {async fetch(request,env){
       if(name==="建军" && path==="/api/rounds"){
         const counts=[], forms=Array(subtypeNames[14].length).fill(0);
         const positions=Array(filmPositions.length).fill(0);
-        const linePoints={count:0,positions:Array(filmPositions.length).fill(0)};
+        const linePoints={count:0,other:0,positions:Array(filmPositions.length).fill(0)};
         const shellTotals=Object.fromEntries([6,28,35,36].map(id=>[id,Array(subtypeNames[id].length).fill(0)]));
         const activeRows=await liveRows(env);
         const over=overkillTotals(activeRows);
@@ -59,6 +59,7 @@ export default {async fetch(request,env){
             const position=filmPositions.indexOf(row.positions?.[key]);
             if(shape>=0 && shape<forms.length)forms[shape]++;
             if(shape===0 && position>=0)positions[position]++;
+            if(shape===0 && row.blackBoxLine===false)linePoints.other++;
             if(shape===0 && row.blackBoxLine===true){
               linePoints.count++;
               if(position>=0)linePoints.positions[position]++;
