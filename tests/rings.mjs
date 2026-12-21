@@ -8,8 +8,8 @@ test("各项开关与圆心件数一致，零件数也能设置",()=>{
   const counts=Array(36).fill(0);
   counts[5]=3;counts[13]=4;counts[27]=3;counts[34]=2;
   const rows=[{record:{counts,codes:{14:["A"],28:["B","C"],35:["D","E"]},positions:{"code:A":"中"},damageTypes:{"code:A":1,"code:B":4,"code:C":7,"code:D":1,"code:E":4}}}];
-  assert.deepEqual(specs(rows,12,[]).map(x=>x.count),[12,4,1,3,3,1,1,2,1,0,0,1]);
-  assert.deepEqual(specs([],0,[]).map(x=>x.count),Array(11).fill(0));
+  assert.deepEqual(specs(rows,12,[]).map(x=>x.count),[12,4,1,1,0,3,3,1,1,2,1,0,0,1]);
+  assert.deepEqual(specs([],0,[]).map(x=>x.count),Array(13).fill(0));
 });
 test("只允许宁欣操作，独立保存，旧版本冲突拒绝，逐项恢复",async()=>{
  const api=Function("json","auth",read("worker/catalog.mjs")+"\nreturn catalogApi")((v,status=200)=>Response.json(v,{status}),async r=>Response.json({name:r.headers.get("x-test")==="yes"?"宁欣":"进博"}));
@@ -68,4 +68,24 @@ test("35、36 同时支持三类凹坑九档，新旧条码可保存、导出，
  assert.deepEqual(rings[0].slices.map(s=>s.name),["点状凹坑","圆形凹坑","弧形凹坑","普通凹坑（历史）"]);
  record.damageTypes["code:35-1"]=15;
  assert.equal(api.validRound(record,catalog),false);
+});
+
+test("黑色不良品箱整轮归属，点状来源和位置使用不同分母，汇总权限结果一致",()=>{
+ const make=(n,flag)=>{const codes=Array.from({length:n+1},(_,i)=>String(i));
+ const counts=Array(36).fill(0);counts[13]=codes.length;
+ return {record:{counts,blackBoxLine:flag,codes:{14:codes},
+   damageTypes:Object.fromEntries(codes.map((c,i)=>["code:"+c,i===n?2:1])),
+   positions:Object.fromEntries(codes.map((c,i)=>["code:"+c,i<40?"上":i<50?"中":"下"]))}}};
+ const selected=make(80,true),other=make(150);
+ const summary={record:{counts:[],filmTotals:{forms:[230,2],positions:[80,20,130],linePoints:{count:80,positions:[40,10,30]}}}};
+ const pair=rows=>specs(rows,232,[]).filter(r=>r.id.startsWith("ringLine"));
+ for(const rows of [[selected,other],[summary]]){
+   const [source,pos]=pair(rows);
+   assert.equal(source.count,230);assert.deepEqual(source.slices.map(x=>x.count),[80,150]);
+   assert.equal(pos.count,80);assert.deepEqual(pos.slices.map(x=>x.count),[40,10,30]);
+ }
+ delete selected.record.positions["code:0"];
+ assert.deepEqual(pair([selected])[1].slices.at(-1),{name:"未标位置",count:1});
+ selected.record.blackBoxLine=false;
+ assert.equal(pair([selected,other])[1].count,0);
 });

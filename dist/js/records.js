@@ -134,6 +134,7 @@ function renderRecords() {
         " · " +
         sum(r.counts) +
         " 件";
+      if(r.blackBoxLine)title.textContent+=" · 黑色不良品箱所属线体";
       info.textContent =
         clockFormat.format(r.time) +
         "\n" +
@@ -206,6 +207,9 @@ function reviewRound(round) {
   el("roundNote").value=round.note||"";
   el("roundNote").oninput=()=>{round.note=el("roundNote").value;persist();};
   // 两项都由本轮录入者填写。仅修改旧轮次时预填能从旧备注确定的那项。
+  const line=el("blackBoxLine");
+  line.checked=round.blackBoxLine===true;
+  line.onchange=()=>{round.blackBoxLine=line.checked;persist();};
   const legacy=editing?roundOverkill(editing.record):{};
   for(const [key,source] of [["filmOverkill","film"],["shellOverkill","shell"]]){
     const input=el(key);
@@ -220,6 +224,7 @@ function reviewRound(round) {
   }
   el("roundConfirm").onsubmit=event=>{
     if(event.submitter?.value==="save"){
+      round.blackBoxLine=line.checked;
       for(const key of ["filmOverkill","shellOverkill"])round[key]=Number(el(key).value);
       persist();
     }
@@ -316,6 +321,7 @@ function describeSnapshot(r){
       lines.push([code,subtypeNames[id]?.[(r.damageTypes?.[k]||0)-1],r.positions?.[k]].filter(Boolean).join(" "));
     }
   });
+  if(r.blackBoxLine)lines.push("黑色不良品箱所属线体");
   if(r.note)lines.push("备注："+r.note);
   return lines.join("\n");
 }

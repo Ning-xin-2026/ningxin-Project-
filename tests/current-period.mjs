@@ -41,3 +41,16 @@ const totals=Function(read("dist/js/catalog-seed.js")+"\nreturn overkillTotals")
 const rows=[{person:"宁欣",note:"无异常 过12"},{person:"大茹",note:"无异常8"},{person:"一亮",note:"无异常 4过杀"},{person:"进博",note:"无异常 6"},{person:"进博",note:"无异常"},{person:"进博",note:"7:30"},{person:"进博",note:"无异常99",filmOverkill:5,shellOverkill:0},{filmOverkill:16,shellOverkill:12,deleted:true},{filmOverkill:1,shellOverkill:4,archived:true}];
 assert.deepEqual(totals(rows),{film:29,shell:6,missing:2});
 assert.deepEqual(totals([]),{film:0,shell:0,missing:0});
+
+const changeLine=async (record,flag)=>{
+ const body={...record,blackBoxLine:flag};
+ const request=req("PUT",body,a);
+ request.headers.set("If-Match",record.revision);
+ return api.rounds(request,env,"/api/rounds/"+id);
+};
+assert.equal((await changeLine(revised,"false")).status,400);
+const marked=await (await changeLine(revised,true)).json();
+assert.equal(marked.blackBoxLine,true);
+const legacyEdit=await (await changeLine(marked,undefined)).json();
+assert.equal(legacyEdit.blackBoxLine,true);
+assert.equal((await (await changeLine(legacyEdit,false)).json()).blackBoxLine,false);

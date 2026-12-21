@@ -57,6 +57,7 @@ function readDraft() {
       value.cloudId = saved.cloudId;
       if(typeof saved.barcodeLease==="string" && /^[0-9a-f-]{36}$/.test(saved.barcodeLease))value.barcodeLease=saved.barcodeLease;
       value.retryRevision=saved.retryRevision;
+      value.blackBoxLine=saved.blackBoxLine===true;
       value.note=saved.note||"";
       for(const key of ["filmOverkill","shellOverkill"]){
         if(Number.isSafeInteger(saved[key])&&saved[key]>=0)value[key]=saved[key];

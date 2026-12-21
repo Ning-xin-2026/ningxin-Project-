@@ -367,11 +367,15 @@ function renderBoard(demo = false) {
     wrapper.append(table);
     detail.append(wrapper);
     const extra=boardNode("div",null,"charts filmCharts");
+    const pair=boardNode("div",null,"charts lineCharts");
     for(const r of ringSpecs(reportRows,total,top)){
       if(hiddenRings.has(r.id))continue;
       const node=ringPanel(r.title,r.description,r.center,r.slices,r.count,r.id,palette,r.id!=="ringTop");
       if(r.id==="ringTop")charts.prepend(node);
-      else extra.append(node);
+      else if(r.id==="ringLineSource" || r.id==="ringLinePosition"){
+        if(!pair.childElementCount)extra.append(pair);
+        pair.append(node);
+      }else extra.append(node);
     }
     if(charts.childElementCount===1)bars.style.gridColumn="1 / -1";
     box.append(ranks,charts);
@@ -408,6 +412,20 @@ function ringSpecs(reportRows,total,top){
     specs.push(
       spec("绝缘膜破损 · 形态占比","按全部绝缘膜破损件数计算。","破损总数（pcs）",film.forms,film.total,"ringFilmShape"),
       spec("绝缘膜破损 · 点状位置分布","只统计点状破损的上、中、下位置。","点状总数（pcs）",film.positions,film.points,"ringFilmPosition")
+    );
+    // 普通账号按整轮标记筛选，汇总账号只接收点状数量与位置合计。
+    const line=filmStats(reportRows.flatMap(row=>{
+      const points=row.record.filmTotals?.linePoints;
+      if(points)return [{record:{counts:[],filmTotals:{forms:[points.count],positions:points.positions}}}];
+      return row.record.blackBoxLine===true?[row]:[];
+    }));
+    const sources=[
+      {name:"黑色不良品箱所属线体",count:line.points},
+      {name:"其他线体",count:film.points-line.points}
+    ];
+    specs.push(
+      spec("点状破损 · 线体占比","按本期全部点状破损计算，未勾选的轮次计入其他线体。","本期点状总数",film.points?sources:[],film.points,"ringLineSource"),
+      spec("黑色不良品箱所属线体 · 点状位置","仅统计该线体的点状破损，未标位置单列。","该线体点状总数",line.positions,line.points,"ringLinePosition")
     );
     // 旧记录只计入未分类，分母仍包含无码件。
     const poleGrades=gradedShellStats(reportRows,6);
