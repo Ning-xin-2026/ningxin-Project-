@@ -81,8 +81,8 @@ test("黑色不良品箱整轮归属，点状来源和位置使用不同分母�
  const pair=rows=>specs(rows,232,[]).filter(r=>r.id.startsWith("ringLine"));
  for(const rows of [[selected,other,legacy],[summary]]){
    const [source,pos]=pair(rows);
-   assert.equal(source.count,230);assert.deepEqual(source.slices.map(x=>x.count),[80,30,120]);
-   assert.equal(source.slices[2].name,"未分类");
+   assert.equal(source.count,230);assert.deepEqual(source.slices.map(x=>x.count),[80,150]);
+   assert.equal(source.slices[1].name,"正常线体");
    assert.equal(pos.count,80);assert.deepEqual(pos.slices.map(x=>x.count),[40,10,30]);
  }
  delete selected.record.positions["code:0"];
@@ -98,4 +98,10 @@ test("线体对比区分全部破损、点状、未标位置与无归属轮次",
  assert.deepEqual(lines.map(x=>[x.total,x.points,...x.positions]),[[4,1,1,0,0],[2,1,0,0,1],[3,1,0,0,0]]);
  assert.deepEqual(stats([{record:{filmTotals:{lines}}}]),lines);
  assert.deepEqual(stats([]).map(x=>x.total),[0,0,0]);
+ const display=Function("sum",seed.slice(seed.indexOf("const subtypeNames="))+read("dist/js/dashboard.js")+"\nreturn displayLines")(ns=>ns.reduce((a,b)=>a+b,0));
+ const snapshot=JSON.stringify(lines);
+ for(const rows of [[{record:{filmTotals:{lines}}}],[make(4,true,"上"),make(2,false,"下"),make(3,undefined)]]){
+   assert.deepEqual(display(rows),[lines[0],{total:5,points:2,positions:[0,0,1]}]);
+ }
+ assert.equal(JSON.stringify(lines),snapshot);
 });
