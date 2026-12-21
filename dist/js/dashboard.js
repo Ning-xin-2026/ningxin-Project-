@@ -207,26 +207,33 @@ function lineComparison(rows){
     panel.append(boardNode("p","线体汇总尚未同步，请刷新页面。"));
     return panel;
   }
-  const table=boardNode("table",null,"lineTable");
+  const table=boardNode("table",null,"detailTable lineTable");
   table.setAttribute("aria-label",title);
   const header=table.createTHead().insertRow();
   for(const name of ["本期合计","黑箱线体","正常线体","未分类"]){
     const th=boardNode("th",name);
     th.scope="col";
+    if(name==="本期合计"){th.colSpan=2;th.scope="colgroup";}
     header.append(th);
   }
-  const body=table.createTBody();
   function metric(label,values,position=false){
     const total=sum(values);
-    const row=body.insertRow();
+    const group=table.createTBody();
+    const counts=group.insertRow(),rates=group.insertRow();
     const th=boardNode("th",label);
-    th.scope="row";
+    th.scope="rowgroup";
+    th.rowSpan=2;
     th.append(boardNode("small",total+" pcs"));
-    row.append(th);
+    counts.append(th);
+    for(const [row,name] of [[counts,"件数"],[rates,"占比"]]){
+      const unit=boardNode("th",name,"lineUnit");
+      unit.scope="row";
+      row.append(unit);
+    }
     values.forEach((value,i)=>{
       const base=position?lines[i].points:total;
-      const cell=row.insertCell();
-      cell.append(boardNode("strong",value+" pcs"),boardNode("small",base?percent(value,base):"—"));
+      counts.insertCell().textContent=String(value);
+      rates.insertCell().textContent=base?percent(value,base):"—";
     });
   }
   metric("全部破损",lines.map(line=>line.total));
@@ -234,7 +241,7 @@ function lineComparison(rows){
   filmPositions.forEach((name,i)=>metric("点状 · "+name,lines.map(line=>line.positions[i]),true));
   const missing=lines.map(line=>line.points-sum(line.positions));
   if(missing.some(n=>n>0))metric("未标位置",missing,true);
-  panel.append(table,boardNode("p","前两行占本期同类总数的比例。上、中、下占各列点状破损的比例。无分母时显示「—」。"));
+  panel.append(table,boardNode("p","破损、点状破损按本期同类总数计算占比。上、中、下按各线体点状破损总数计算占比。"));
   return panel;
 }
 

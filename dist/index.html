@@ -13,13 +13,17 @@
       #breakdown .lineCharts{grid-column:1/-1;margin:0;min-width:0}
       #breakdown .lineCharts>.panel:only-child{grid-column:1/-1}
       #breakdown .lineComparison{margin:16px 0;min-width:0}
-      #breakdown .lineTable{width:100%;min-width:0;table-layout:fixed;border-collapse:collapse;margin:12px 0;background:#082337e6;color:#fff;font-variant-numeric:tabular-nums}
-      #breakdown .lineTable :is(td,th){padding:10px 2px;border:1px solid #9ad8ea40;text-align:center;color:#fff;font-size:clamp(12px,3.3vw,16px);line-height:1.45;text-shadow:none}
-      #breakdown .lineTable th{background:#163a50;color:#e2f8ff}
-      #breakdown .lineTable :is(th,td):nth-child(2){background:#11505a}
-      #breakdown .lineTable small{display:block;font-size:.94em;color:#bce4fa;font-weight:500}
-      #breakdown .lineTable td:nth-child(2) small{color:#a1ffea}
-      #breakdown .lineTable tbody tr:nth-child(3){border-top:2px solid #90ced9}
+      #breakdown .lineTable{width:100%;min-width:0;table-layout:fixed;border-collapse:collapse;margin:12px 0;background:#082337cc;font-variant-numeric:tabular-nums}
+      #breakdown .lineTable :is(td,th){position:static;min-width:0;padding:9px 1px;border:1px solid #b5e4ff55;text-align:center;font-size:clamp(12px,3.35vw,15px);line-height:1.35;text-shadow:none;white-space:nowrap}
+      #breakdown .lineTable th{background:#163c51;color:#c7fff5;border-color:#c1e2f694}
+      #breakdown .lineTable thead th{padding:12px 0}
+      #breakdown .lineTable thead th:first-child{width:36%}
+      #breakdown .lineTable td{color:#edf8ff;background:#062539a8}
+      #breakdown .lineTable tbody tr:first-child td{font-weight:700}
+      #breakdown .lineTable thead th:nth-child(2){background:#9d2839;color:white;border-top:3px solid #ff6471}
+      #breakdown .lineTable td:first-of-type{background:#441e2ce6;color:#ff9da4;font-weight:700}
+      #breakdown .lineTable small{display:block;margin-top:4px;font-size:.92em;color:#d2e9f6;font-weight:500}
+      #breakdown .lineTable tbody+tbody{border-top:1.5px solid #bddff7a6}
       #breakdown .lineComparison p{color:#e2f8ff;font-size:13px;line-height:1.6;margin:0}
       @media(max-width:480px){#breakdown .lineComparison{padding:12px 8px}#breakdown .lineComparison h2{font-size:16px}}
       #saveDialog #saveGroups{max-height:30vh}
@@ -80,7 +84,7 @@
       <details>
         <summary><b>更新记录</b><time datetime="2026-12-21">12.21</time><span>线体破损对比汇总</span></summary>
         <ol>
-          <li><time datetime="2026-12-21">12.21</time><div><strong>黑色不良品箱所属线体</strong><p>全部不良项明细上方新增线体对比表，列出破损、点状破损及上中下件数和占比。保存前可勾选整轮所属线体，下一轮默认不勾选。汇总盘新增点状破损来源占比和该线体上、中、下分布，旧轮次没有线体标记，计入未分类。新轮次未勾选时计入正常线体。</p></div></li>
+          <li><time datetime="2026-12-21">12.21</time><div><strong>黑色不良品箱所属线体</strong><p>全部不良项明细上方新增线体对比表，件数和占比分格展示，黑箱线体整列标红。保存前可勾选整轮所属线体，下一轮默认不勾选。汇总盘新增点状破损来源占比和该线体上、中、下分布，旧轮次没有线体标记，计入未分类。新轮次未勾选时计入正常线体。</p></div></li>
           <li><time datetime="2026-12-20">12.20</time><div><strong>蓝膜二维码识别优化</strong><p>录入和核查时，识别失败会自动增强蓝膜与黑色码点的对比度。请将上方二维码对准画面中央，避开反光。</p></div></li>
           <li><time datetime="2026-12-20">12.20</time><div><strong>企微报表</strong><p>在全部不良项明细下方查看本期实时汇总，也可选择历史归档。右上角可复制完整 50 列或 32 个不良小项，完整报表从「刻码批次」开始粘贴。</p></div></li>
           <li><time datetime="2026-12-20">12.20</time><div><strong>漏杀统计</strong><p>在 TOP5汇总中选择「漏杀」，核对良品翻包数并填写漏杀数。系统按 BBA 或欧洲出货规则计算抽检总数和漏杀率，支持一键复制。</p></div></li>
@@ -394,7 +398,7 @@
     <script src="js/state.js?v=line1221"></script>
     <script src="js/entry.js?v=pole-grade-1"></script>
     <script src="js/shared.js?v=line1221"></script>
-    <script src="js/dashboard.js?v=linecompare1"></script>
+    <script src="js/dashboard.js?v=linegrid2"></script>
     <script src="js/navigation.js?v=draft-lease"></script>
     <script src="js/damage.js?v=pit3-1"></script>
     <script src="js/scanner.js?v=blue1220"></script>
