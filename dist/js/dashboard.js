@@ -198,23 +198,11 @@ function lineBreakdown(rows){
   });
 }
 
-// 只在主页合并显示，不修改原始轮次和汇总接口的三组数据。
-function displayLines(rows){
-  const raw=lineBreakdown(rows);
-  if(!raw)return;
-  const [black,normal,unknown]=raw;
-  return [black,{
-    total:normal.total+unknown.total,
-    points:normal.points+unknown.points,
-    positions:normal.positions.map((n,i)=>n+unknown.positions[i])
-  }];
-}
-
 function lineComparison(rows){
   const panel=boardNode("section",null,"panel lineComparison");
   const title="黑色不良品箱线体与正常线体汇总";
   panel.append(boardNode("h2",title));
-  const lines=displayLines(rows);
+  const lines=lineBreakdown(rows);
   if(!lines){
     panel.append(boardNode("p","线体汇总尚未同步，请刷新页面。"));
     return panel;
@@ -222,7 +210,7 @@ function lineComparison(rows){
   const table=boardNode("table",null,"detailTable lineTable");
   table.setAttribute("aria-label",title);
   const header=table.createTHead().insertRow();
-  for(const name of ["本期合计","黑箱线体","正常线体"]){
+  for(const name of ["本期合计","黑箱线体","正常线体","未分类"]){
     const th=boardNode("th",name);
     th.scope="col";
     if(name==="本期合计"){th.colSpan=2;th.scope="colgroup";}
@@ -253,7 +241,7 @@ function lineComparison(rows){
   filmPositions.forEach((name,i)=>metric("点状 · "+name,lines.map(line=>line.positions[i]),true));
   const missing=lines.map(line=>line.points-sum(line.positions));
   if(missing.some(n=>n>0))metric("未标位置",missing,true);
-  panel.append(table,boardNode("p","正常线体含未分类记录。破损、点状破损按本期同类总数计算占比。上、中、下按各线体点状破损总数计算占比。"));
+  panel.append(table,boardNode("p","破损、点状破损按本期同类总数计算占比。上、中、下按各线体点状破损总数计算占比。"));
   return panel;
 }
 
@@ -489,12 +477,18 @@ function ringSpecs(reportRows,total,top){
       if(points)return [{record:{counts:[],filmTotals:{forms:[points.count],positions:points.positions}}}];
       return row.record.blackBoxLine===true?[row]:[];
     }));
+    const other=filmStats(reportRows.flatMap(row=>{
+      const totals=row.record.filmTotals;
+      if(totals)return [{record:{counts:[],filmTotals:{forms:[totals.linePoints?.other||0],positions:[]}}}];
+      return row.record.blackBoxLine===false?[row]:[];
+    })).points;
     const sources=[
       {name:"黑色不良品箱所属线体",count:line.points},
-      {name:"正常线体",count:film.points-line.points}
+      {name:"正常线体",count:other},
+      {name:"未分类",count:film.points-line.points-other}
     ];
     specs.push(
-      spec("点状破损 · 线体占比","按本期全部点状破损计算，正常线体含未分类记录。","本期点状总数",film.points?sources:[],film.points,"ringLineSource"),
+      spec("点状破损 · 线体占比","按本期全部点状破损计算，旧轮次没有线体标记，计入未分类。新轮次未勾选时计入正常线体。","本期点状总数",film.points?sources:[],film.points,"ringLineSource"),
       spec("黑色不良品箱所属线体 · 点状位置","仅统计该线体的点状破损，未标位置单列。","该线体点状总数",line.positions,line.points,"ringLinePosition")
     );
     // 旧记录只计入未分类，分母仍包含无码件。
