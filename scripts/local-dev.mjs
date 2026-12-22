@@ -53,7 +53,7 @@ const db={
 };
 const env={DB:db,BUCKET:bucket,ROUND_SESSION_SECRET:randomUUID()};
 const pwd=randomBytes(6).toString("hex");
-// 六种账号都可以用同一个本机随机密码联调，联网部署时由环境变量提供。
+// 开发账号都可以用同一个本机随机密码联调，联网部署时由环境变量提供。
 const accountKeys=[
   "ROUND_ADMIN_PASSWORD","ROUND_EDITOR_Y_PASSWORD","ROUND_EDITOR_R_PASSWORD",
   "ROUND_EDITOR_J_PASSWORD","ROUND_VIEW_BOARD_PASSWORD","ROUND_VIEW_TABLES_PASSWORD",
@@ -68,7 +68,7 @@ if(publicOrigin){
     if(!value||value.length<16)throw Error(key+" must have at least 16 characters");
     env[key]=value;
   }
-}else for(const key of accountKeys)env[key]=pwd;
+}else for(const key of [...accountKeys,"ROUND_EDITOR_M_PASSWORD","ROUND_EDITOR_Z_PASSWORD"])env[key]=pwd;
 const mime={html:"text/html; charset=utf-8",js:"text/javascript",css:"text/css",png:"image/png",jpg:"image/jpeg",webp:"image/webp",svg:"image/svg+xml",wav:"audio/wav"};
 const cookieName = publicOrigin ? "__Host-quality_session" : "quality_local_session";
 const cookieFlags = "; Path=/; HttpOnly; SameSite=Strict" + (publicOrigin ? "; Secure" : "");

@@ -28,7 +28,7 @@ const rowPrefix = "quality-round-record-v1:";
 const fresh = () => ({ person: "", counts: Array(names.length).fill(0) });
 
 // 当前身份按标签页保存；写入和删除操作分别检查权限。
-const accounts = ["大茹", "进博", "一亮", "宁欣"];
+const accounts = ["大茹", "进博", "一亮", "美少女", "燕子", "宁欣"];
 const sessionKey = "quality-active-user";
 let username = "";
 const tokenKey = "quality-session-v2";

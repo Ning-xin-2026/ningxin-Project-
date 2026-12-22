@@ -84,7 +84,7 @@ async function checkBarcodes(request,env){
   const session=await auth(new Request(request.url,{headers:request.headers}),env,"/api/session");
   if(!session.ok)return session;
   const {name}=await session.json();
-  if(!["宁欣","大茹","进博","一亮"].includes(name))return json({},403);
+  if(!["宁欣","大茹","进博","一亮","美少女","燕子"].includes(name))return json({},403);
   let data;
   try{data=await request.json();}catch{return json({},400);}
   const {codes:input,id="",lease="",action="claim"}=data||{};

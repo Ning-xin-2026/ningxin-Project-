@@ -136,7 +136,7 @@ window.openHandover=async function(host,tracking=false,prior){
     note.setAttribute("role","status");
     const auto=button("自动",()=>switchMode(true)),manual=button("手动",()=>switchMode(false));
     modes.append(auto,manual);
-    const available=["宁欣","进博","大茹","一亮"].includes(owner);
+    const available=["宁欣","进博","大茹","一亮","美少女","燕子"].includes(owner);
     if(available)panel.append(make("b","批量日期与往期数量"),modes,note);
     const first=field(panel,"发现批量日期",Object.assign(make("input"),{type:"date",required:true}));
     const firstShift=shiftPicker("发现时班次","白班");

@@ -2,6 +2,7 @@
 const roles = new Map([
   ["宁欣", "ROUND_ADMIN_PASSWORD"], ["一亮", "ROUND_EDITOR_Y_PASSWORD"],
   ["大茹", "ROUND_EDITOR_R_PASSWORD"], ["进博", "ROUND_EDITOR_J_PASSWORD"],
+  ["美少女", "ROUND_EDITOR_M_PASSWORD"], ["燕子", "ROUND_EDITOR_Z_PASSWORD"],
   ["建军", "ROUND_VIEW_BOARD_PASSWORD"], ["丁工", "ROUND_VIEW_TABLES_PASSWORD"]
 ]);
 const utf8 = new TextEncoder();
@@ -14,7 +15,9 @@ async function auth(request,env,path) {
   if (path==="/api/login" && request.method==="POST") {
     let data; try {data=await request.json();} catch {return json({},400);}
     const expected=env[roles.get(data?.name)];
-    if(!expected || typeof data.password!=="string" || data.password!==expected) return json({},401);
+    if(!expected || typeof data.password!=="string")return json({},401);
+    const validPassword=typeof expected==="function"?await expected(data.password):data.password===expected;
+    if(!validPassword)return json({},401);
     const payload=encodeURIComponent(JSON.stringify([data.name,user,Date.now()+12*3600000]));
     const sig=hex(await crypto.subtle.sign("HMAC",key,utf8.encode(payload)));
     return json({name:data.name,token:payload+"|"+sig});
@@ -393,7 +396,7 @@ async function batchJournal(request,env){
   const user=session.ok?(await session.json()).name:"";
   const query=new URL(request.url).searchParams;
   const lookup=request.method==="GET"&&query.has("place")&&query.has("name");
-  if(user!=="宁欣"&&!(lookup&&["进博","大茹","一亮"].includes(user)))return json({error:"无档案权限"},403);
+  if(user!=="宁欣"&&!(lookup&&["进博","大茹","一亮","美少女","燕子"].includes(user)))return json({error:"无档案权限"},403);
   const db=env.DB;
   await db.prepare("CREATE TABLE IF NOT EXISTS batch_journal(seq INTEGER PRIMARY KEY AUTOINCREMENT, entry TEXT NOT NULL)").run();
   const records=(await db.prepare("SELECT seq,entry FROM batch_journal ORDER BY seq DESC").all()).results.map(r=>{

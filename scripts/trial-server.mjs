@@ -5,7 +5,8 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {randomBytes,randomUUID} from "node:crypto";
+import {promisify} from "node:util";
+import {scrypt,timingSafeEqual,randomBytes,randomUUID} from "node:crypto";
 const root=fileURLToPath(new URL("../",import.meta.url));
 const read=file=>fs.readFileSync(path.join(root,file),"utf8");
 const source=["dist/js/catalog-seed.js","worker/catalog.mjs","worker/excel.mjs","worker/archive.mjs","worker/rounds.mjs","worker/service.mjs"].map(read).join("\n");
@@ -65,6 +66,19 @@ if(mysqlConfig){
 }else env.fishRead=sql=>fishRead(path.join(dir,"quality.sqlite"),sql);
 const pwd=process.env.QUALITY_TRIAL_PASSWORD;
 for(const key of ["ROUND_ADMIN_PASSWORD","ROUND_EDITOR_Y_PASSWORD","ROUND_EDITOR_R_PASSWORD","ROUND_EDITOR_J_PASSWORD"])env[key]=process.env[key] || pwd;
+// 附加录入账号仅加载服务器私有目录中的加盐校验值，不回退到通用试用密码。
+const editorFile=path.join(dir,"editor-mz.json");
+const derive=promisify(scrypt);
+if(fs.existsSync(editorFile)){
+  const config=JSON.parse(fs.readFileSync(editorFile,"utf8"));
+  for(const key of ["ROUND_EDITOR_M_PASSWORD","ROUND_EDITOR_Z_PASSWORD"]){
+    const item=config[key];
+    if(!item||!/^[a-f0-9]{32}$/.test(item.salt)||!/^[a-f0-9]{64}$/.test(item.digest))continue;
+    const salt=Buffer.from(item.salt,"hex"),digest=Buffer.from(item.digest,"hex");
+    env[key]=async password=>password.length>0&&password.length<=256&&
+      timingSafeEqual(await derive(password,salt,32,{N:16384,r:8,p:5}),digest);
+  }
+}
 const mime={html:"text/html; charset=utf-8",js:"text/javascript",css:"text/css",png:"image/png",jpg:"image/jpeg",webp:"image/webp",svg:"image/svg+xml"};
 const port=Number(process.env.PORT||8080);
 const server=http.createServer(async(req,res)=>{
