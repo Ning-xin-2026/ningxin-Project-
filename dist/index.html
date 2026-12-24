@@ -8,6 +8,21 @@
     <link rel="stylesheet" href="glass.css?v=notice-scene-3" />
     <link rel="stylesheet" href="audit-layout.css?v=1" />
   <link rel="stylesheet" href="updates.css?v=visible2" />    <style>
+      /* 轨道高 32px，完整点击区域保留 44px。 */
+      #ringList button.ringSwitch{position:relative;display:flex;align-items:center;justify-content:flex-end;isolation:isolate;box-sizing:border-box;width:76px;height:44px;padding:0 10px;border:none;border-radius:20px;background:transparent;box-shadow:none;color:#fff;font:700 12px/1 system-ui;letter-spacing:.4px;text-shadow:none;cursor:pointer}
+      #ringList .ringSwitch::before,#ringList .ringSwitch::after{content:"";position:absolute;border-radius:99px;pointer-events:none}
+      #ringList .ringSwitch::before{inset:6px 0;z-index:-1;background:#516478;box-shadow:inset 0 0 0 1px #ffffff66}
+      #ringList .ringSwitch::after{width:24px;height:24px;top:10px;left:4px;background:white;box-shadow:0 1px 4px #00172566}
+      #ringList .ringSwitch[aria-checked=true]{justify-content:flex-start;padding-left:13px}
+      #ringList .ringSwitch[aria-checked=true]::before{background:#007765;box-shadow:inset 0 0 0 1px #77eed5}
+      #ringList .ringSwitch[aria-checked=true]::after{left:48px}
+      #ringList .ringSwitch:focus-visible{outline:2px solid #59dece;outline-offset:1px}
+      #ringList .ringSwitch:disabled{opacity:.65;cursor:wait}
+      @media(prefers-reduced-motion:no-preference){
+        #ringList .ringSwitch.switched::after{animation:ringSlide .18s ease-out}
+        #ringList .ringSwitch.switched[aria-checked=false]::after{animation-direction:reverse}
+        @keyframes ringSlide{from{left:4px}to{left:48px}}
+      }
       #saveDialog .areas{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0;padding:0;border:0;color:#17354a;font-size:14px;font-weight:650}
       #saveDialog .areas label{justify-content:center}
       #saveDialog .areas label:has(:checked){background:#114658;color:white}
@@ -91,8 +106,9 @@
 <!-- updates-start -->
     <nav id="releaseNav" aria-label="更新记录">
       <details>
-        <summary><b>更新记录</b><time datetime="2026-12-24">12.24</time><span>翻包与中心库不良汇总</span></summary>
+        <summary><b>更新记录</b><time datetime="2026-12-24">12.24</time><span>圆环开关与不良来源汇总</span></summary>
         <ol>
+          <li><time datetime="2026-12-24">12.24</time><div><strong>圆环图开关</strong><p>在不良项与图表管理中，点按 ON / OFF 即可切换圆环图的显示状态。</p></div></li>
           <li><time datetime="2026-12-24">12.24</time><div><strong>翻包与中心库不良汇总</strong><p>保存前核对来源，代录时可改选。汇总盘按来源显示不良总数、壳体和蓝膜件数。旧记录优先读取备注，未注明来源时按原填写人归类。</p></div></li>
           <li><time datetime="2026-12-24">12.24</time><div><strong>所属线体选填</strong><p>保存或修改时可选黑色不良品箱所属线体、正常线体。再次点击可取消，两项都不选计入未分类。已保存的线体归属保留。</p></div></li>
           <li><time datetime="2026-12-21">12.21</time><div><strong>黑色不良品箱所属线体</strong><p>全部不良项明细上方新增线体对比表，件数和占比分格展示，黑箱线体整列标红。保存前可勾选整轮所属线体，下一轮默认不勾选。汇总盘新增点状破损来源占比和该线体上、中、下分布，旧轮次没有线体标记，计入未分类。此项默认规则已于 12 月 24 日调整。</p></div></li>
@@ -207,7 +223,7 @@
         <form method="dialog" class="viewTools"><button value="cancel" autofocus>返回</button><button value="confirm" id="endConfirm">核对无误，继续</button></form></dialog>
       <section id="catalog" class="panel" hidden><h1>不良项与图表管理</h1>
         <div class="viewTools"><h2>汇总盘圆环</h2><button id="refreshRings" type="button">刷新件数</button></div>
-        <p>按本期件数显示，开关对所有账号生效。隐藏圆环不影响录入和统计。</p>
+        <p>ON 显示，OFF 隐藏。开关对所有账号生效。隐藏圆环不影响录入和统计。</p>
         <p id="ringNotice" role="status"></p><div id="ringList"></div>
         <h2>不良项设置</h2>
         <form id="catalogForm" class="viewTools"><label>分类 <select id="catGroup"><option>蓝膜类</option><option>壳体类</option><option>其他类</option></select></label>
@@ -421,7 +437,7 @@
     <script src="js/damage.js?v=pit3-1"></script>
     <script src="js/scanner.js?v=blue1220"></script>
     <script src="js/tables.js?v=pit3-1"></script>
-    <script src="js/catalog.js?v=rings-1"></script>
+    <script src="js/catalog.js?v=switch1224"></script>
     <script src="js/shell-audit.js?v=full-audit-1"></script>
     <script src="js/router.js?v=ice1"></script>
     <script src="js/records.js?v=origin1224"></script>

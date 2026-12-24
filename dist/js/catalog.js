@@ -69,11 +69,12 @@ setInterval(()=>{if(username && !document.hidden && (!el("scanner").hidden || !e
 
 // 只在管理页加载实数，样例预览不会进入开关计数。
 let ringRevision="",ringBusy=false,ringSeq=0;
-function drawRings(){
+function drawRings(changedId){
   const rows=readRows(),{total,top}=boardStats(rows);
   el("ringList").replaceChildren(...ringSpecs(rows,total,top).map(({title,count,id})=>{
     const row=boardNode("div"),visible=!hiddenRings.has(id);
-    const button=boardNode("button",visible?"显示":"隐藏");
+    const button=boardNode("button",visible?"ON":"OFF","ringSwitch");
+    if(id===changedId)button.classList.add("switched");
     button.type="button";
     button.setAttribute("role","switch");
     button.setAttribute("aria-checked",String(visible));
@@ -117,7 +118,7 @@ async function syncRings(change){
     notice.textContent=change?"未确认保存，请刷新件数后重试。":"开关读取失败，请刷新重试。";
   }finally{
     if(change)ringBusy=false;
-    if(seq===ringSeq&&!el("catalog").hidden)drawRings();
+    if(seq===ringSeq&&!el("catalog").hidden)drawRings(ringRevision && change?.id);
   }
 }
 el("refreshRings").onclick=()=>syncRings();
