@@ -198,6 +198,42 @@ function lineBreakdown(rows){
   });
 }
 
+function originComparison(rows){
+  const panel=boardNode("section",null,"panel lineComparison");
+  const title="翻包与中心库不良汇总（件）";
+  panel.append(boardNode("h2",title));
+  const records=rows.map(row=>row.record);
+  const areas=records[0]?.originCounts||originCounts(records);
+  const table=boardNode("table",null,"lineTable originTable");
+  table.setAttribute("aria-label",title);
+  const totals=[0,0,0,0];
+  const data=[];
+  for(const [name,counts] of Object.entries(areas)){
+    const values=[0,0,0,0];
+    counts.forEach((n,i)=>{
+      const group=catalogItems[i]?.group;
+      values[0]+=n;
+      values[group==="壳体类"?1:group==="蓝膜类"?2:3]+=n;
+    });
+    values.forEach((n,i)=>totals[i]+=n);
+    if(name!=="待确认" || values[0])data.push([name,...values]);
+  }
+  function add(section,items,head=false){
+    const row=section.insertRow();
+    items.slice(0,totals[3]?5:4).forEach((value,i)=>{
+      const cell=boardNode(head||!i?"th":"td",String(value));
+      if(head||!i)cell.scope=head?"col":"row";
+      row.append(cell);
+    });
+  }
+  add(table.createTHead(),["来源","不良总数","壳体","蓝膜","其他"],true);
+  const body=table.createTBody();
+  for(const row of data)add(body,row);
+  add(table.createTFoot(),["合计",...totals]);
+  panel.append(table);
+  return panel;
+}
+
 function lineComparison(rows){
   const panel=boardNode("section",null,"panel lineComparison");
   const title="黑色不良品箱线体与正常线体汇总";
@@ -438,7 +474,7 @@ function renderBoard(demo = false) {
     if(charts.childElementCount===1)bars.style.gridColumn="1 / -1";
     box.append(ranks,charts);
     if(extra.childElementCount)box.append(extra);
-    box.append(lineComparison(reportRows),detail);
+    box.append(originComparison(reportRows),lineComparison(reportRows),detail);
     if(!demo && canWrite())window.mountWecom?.(box,rows.map(row=>row.record));
     if(!demo){
       const totals=overkillTotals(rows.map(row=>row.record));

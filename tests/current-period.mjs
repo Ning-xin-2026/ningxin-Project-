@@ -65,3 +65,21 @@ for(const flag of [false,null,false,true,null]){
 }
 assert.equal((await changeLine(current,"false",2)).status,400);
 assert.equal((await changeLine(current,undefined,2)).status,400);
+
+const {roundOrigin,originCounts}=Function(read("dist/js/catalog-seed.js")+"\nreturn {roundOrigin,originCounts}")();
+for(const person of ["大茹","进博"])assert.equal(roundOrigin({person,note:"无异常"}),"翻包");
+for(const person of ["宁欣","一亮"])assert.equal(roundOrigin({person}),"中心库");
+assert.equal(roundOrigin({person:"宁欣",note:"翻包无异常"}),"翻包");
+assert.equal(roundOrigin({person:"进博",note:"无异常（中心 库）"}),"中心库");
+assert.equal(roundOrigin({person:"宁欣",note:"中心库翻包"}),"待确认");
+assert.deepEqual(originCounts([
+ {person:"宁欣",originArea:"翻包",note:"中心库",counts:[4,1],filmOverkill:3},
+ {person:"一亮",counts:[2,0]},{person:"燕子",counts:[1]},
+ {deleted:true,counts:[2]},{archived:true,counts:[5]}
+]),{"翻包":[4,1],"中心库":[2,0],"待确认":[1]});
+assert.equal((await changeLine({...current,originArea:"无效"},null,2)).status,400);
+const changed=await (await changeLine({...current,originArea:"翻包"},false,2)).json();
+assert.equal(changed.originArea,"翻包");
+const kept=await (await changeLine({...changed,originArea:undefined},true,2)).json();
+assert.equal(kept.originArea,"翻包");
+assert.equal(kept.blackBoxLine,true);

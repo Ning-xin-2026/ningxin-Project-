@@ -134,7 +134,7 @@ function renderRecords() {
         " · " +
         sum(r.counts) +
         " 件";
-      title.textContent+=" · "+roundLineLabel(r);
+      title.textContent+=" · "+roundOrigin(r)+" · "+roundLineLabel(r);
       info.textContent =
         clockFormat.format(r.time) +
         "\n" +
@@ -207,6 +207,11 @@ function roundLineLabel(r){
 function reviewRound(round) {
   const dialog = el("saveDialog");
   el("saveTotal").textContent = round.person + " · 合计 " + sum(round.counts) + " 件";
+  const areas=["repackArea","warehouseArea"].map(el);
+  for(const input of areas){
+    input.checked=input.value===roundOrigin(round);
+    input.onchange=()=>{round.originArea=input.value;persist();};
+  }
   el("roundNote").value=round.note||"";
   el("roundNote").oninput=()=>{round.note=el("roundNote").value;persist();};
   // 两项都由本轮录入者填写。仅修改旧轮次时预填能从旧备注确定的那项。
@@ -237,6 +242,7 @@ function reviewRound(round) {
   el("roundConfirm").onsubmit=event=>{
     if(event.submitter?.value==="save"){
       readLine();
+      round.originArea=areas.find(input=>input.checked).value;
       for(const key of ["filmOverkill","shellOverkill"])round[key]=Number(el(key).value);
       persist();
     }
@@ -333,7 +339,7 @@ function describeSnapshot(r){
       lines.push([code,subtypeNames[id]?.[(r.damageTypes?.[k]||0)-1],r.positions?.[k]].filter(Boolean).join(" "));
     }
   });
-  lines.push(roundLineLabel(r));
+  lines.push(roundOrigin(r)+" · "+roundLineLabel(r));
   if(r.note)lines.push("备注："+r.note);
   return lines.join("\n");
 }

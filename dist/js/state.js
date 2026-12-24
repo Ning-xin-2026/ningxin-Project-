@@ -60,6 +60,7 @@ function readDraft() {
       // 旧版草稿的 false 来自默认值，不能当作主动勾选。
       if(saved.blackBoxLine===true || (saved.lineVersion===2 && saved.blackBoxLine===false))
         value.blackBoxLine=saved.blackBoxLine;
+      if(["翻包","中心库"].includes(saved.originArea))value.originArea=saved.originArea;
       value.note=saved.note||"";
       for(const key of ["filmOverkill","shellOverkill"]){
         if(Number.isSafeInteger(saved[key])&&saved[key]>=0)value[key]=saved[key];

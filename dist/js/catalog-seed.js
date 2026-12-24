@@ -257,3 +257,25 @@ function overkillTotals(rows){
   }
   return totals;
 }
+
+// 来源与线体独立。旧轮次只在读取时推断，保留原始备注和填写人。
+function roundOrigin(row){
+  if(["翻包","中心库"].includes(row.originArea))return row.originArea;
+  const note=String(row.note||"").replace(/\s/g,"");
+  const matches=["翻包","中心库"].filter(name=>note.includes(name));
+  if(matches.length)return matches.length===1?matches[0]:"待确认";
+  if(["大茹","进博"].includes(row.person))return "翻包";
+  if(["一亮","宁欣"].includes(row.person))return "中心库";
+  return "待确认";
+}
+
+// 只汇总父项件数，含无码补录。按编号汇总以兼容管理员新增的分类。
+function originCounts(rows){
+  const counts={"翻包":[],"中心库":[],"待确认":[]};
+  for(const row of rows){
+    if(row.deleted||row.archived)continue;
+    const values=counts[roundOrigin(row)];
+    row.counts.forEach((n,i)=>{values[i]=(values[i]||0)+n;});
+  }
+  return counts;
+}

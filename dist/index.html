@@ -8,6 +8,15 @@
     <link rel="stylesheet" href="glass.css?v=notice-scene-3" />
     <link rel="stylesheet" href="audit-layout.css?v=1" />
   <link rel="stylesheet" href="updates.css?v=visible2" />    <style>
+      #saveDialog .areas{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0;padding:0;border:0;color:#17354a;font-size:14px;font-weight:650}
+      #saveDialog .areas label{justify-content:center}
+      #saveDialog .areas label:has(:checked){background:#114658;color:white}
+      #saveDialog .areas input{appearance:auto;width:18px;height:18px;margin:0;accent-color:#14a599}
+      #breakdown .originTable.lineTable thead th:first-child{width:23%}
+      #breakdown .originTable.lineTable thead th:nth-child(2){width:27%;background:#105467;border-top:1px solid #b5e4ff99}
+      #breakdown .originTable.lineTable td:first-of-type{background:#0b4154;color:#a5fff2}
+      #breakdown .originTable.lineTable tbody td{font-weight:600}
+      #breakdown .originTable.lineTable tfoot :is(th,td){background:#155265;color:#fff;font-weight:750;border-top:2px solid #9edddf}
       #saveDialog .lineChoice{display:flex;align-items:center;gap:10px;min-height:44px;margin:8px 0;padding:0 10px;border:1px solid #52889266;border-radius:12px;color:#103647;background:#e3f7fb;font-size:15px;cursor:pointer}
       #saveDialog .lineChoice input[type=checkbox]{appearance:auto;flex:none;width:20px;height:20px;margin:0;padding:0;accent-color:#106571}
       #breakdown .lineCharts{grid-column:1/-1;margin:0;min-width:0}
@@ -82,8 +91,9 @@
 <!-- updates-start -->
     <nav id="releaseNav" aria-label="更新记录">
       <details>
-        <summary><b>更新记录</b><time datetime="2026-12-24">12.24</time><span>线体选填与未分类统计</span></summary>
+        <summary><b>更新记录</b><time datetime="2026-12-24">12.24</time><span>翻包与中心库不良汇总</span></summary>
         <ol>
+          <li><time datetime="2026-12-24">12.24</time><div><strong>翻包与中心库不良汇总</strong><p>保存前核对来源，代录时可改选。汇总盘按来源显示不良总数、壳体和蓝膜件数。旧记录优先读取备注，未注明来源时按原填写人归类。</p></div></li>
           <li><time datetime="2026-12-24">12.24</time><div><strong>所属线体选填</strong><p>保存或修改时可选黑色不良品箱所属线体、正常线体。再次点击可取消，两项都不选计入未分类。已保存的线体归属保留。</p></div></li>
           <li><time datetime="2026-12-21">12.21</time><div><strong>黑色不良品箱所属线体</strong><p>全部不良项明细上方新增线体对比表，件数和占比分格展示，黑箱线体整列标红。保存前可勾选整轮所属线体，下一轮默认不勾选。汇总盘新增点状破损来源占比和该线体上、中、下分布，旧轮次没有线体标记，计入未分类。此项默认规则已于 12 月 24 日调整。</p></div></li>
           <li><time datetime="2026-12-20">12.20</time><div><strong>蓝膜二维码识别优化</strong><p>录入和核查时，识别失败会自动增强蓝膜与黑色码点的对比度。请将上方二维码对准画面中央，避开反光。</p></div></li>
@@ -269,6 +279,11 @@
           <label>壳体过杀（必填）<input id="shellOverkill" form="roundConfirm" required inputmode="numeric" pattern="[0-9]{1,9}" placeholder="件数"></label>
         </div>
         <small>没有过杀请填 0，两项都不计入不良总数。</small>
+        <fieldset class="areas">
+          <legend>不良来源（必选）</legend>
+          <label class="lineChoice"><input type="radio" id="repackArea" name="originArea" form="roundConfirm" value="翻包" required>翻包</label>
+          <label class="lineChoice"><input type="radio" id="warehouseArea" name="originArea" form="roundConfirm" value="中心库" required>中心库</label>
+        </fieldset>
         <label class="lineChoice"><input type="checkbox" id="blackBoxLine" form="roundConfirm">黑色不良品箱所属线体</label>
         <label class="lineChoice"><input type="checkbox" id="normalLine" form="roundConfirm">正常线体</label>
         <small style="display:block;margin-bottom:10px">线体选填，整轮可选一项。不选计入未分类。</small>
@@ -397,11 +412,11 @@
     </main>
     <script src="vendor/jsQR.js"></script>
     <!-- 按依赖顺序加载各功能，最后由 main 初始化页面。 -->
-    <script src="js/catalog-seed.js?v=cover4"></script>
-    <script src="js/state.js?v=line1224"></script>
+    <script src="js/catalog-seed.js?v=origin1224"></script>
+    <script src="js/state.js?v=origin1224"></script>
     <script src="js/entry.js?v=pole-grade-1"></script>
-    <script src="js/shared.js?v=line1224"></script>
-    <script src="js/dashboard.js?v=line1224"></script>
+    <script src="js/shared.js?v=origin1224"></script>
+    <script src="js/dashboard.js?v=origin1224"></script>
     <script src="js/navigation.js?v=draft-lease"></script>
     <script src="js/damage.js?v=pit3-1"></script>
     <script src="js/scanner.js?v=blue1220"></script>
@@ -409,7 +424,7 @@
     <script src="js/catalog.js?v=rings-1"></script>
     <script src="js/shell-audit.js?v=full-audit-1"></script>
     <script src="js/router.js?v=ice1"></script>
-    <script src="js/records.js?v=line1224"></script>
+    <script src="js/records.js?v=origin1224"></script>
     <script src="js/end-day.js"></script>
     <script src="aurora.js?v=2"></script>
     <script src="js/main.js?v=draft-lease"></script>

@@ -161,7 +161,11 @@ async function rounds(request,env,path){
     const blackBoxLine=explicit ? r.blackBoxLine??undefined :
       r.blackBoxLine===true ? true : r.blackBoxLine===false && previous?.blackBoxLine===true
         ? undefined : previous?.blackBoxLine;
-    next={id,blackBoxLine,filmOverkill:r.filmOverkill,shellOverkill:r.shellOverkill,note:r.note||"",unknown:unknownBatches(r,previous,user.name,now),person:previous?.person||user.name,time:previous?.time||Date.now(),counts:r.counts,damageTypes:r.damageTypes||{},positions:r.positions||{},codes:r.codes||{},labels:r.labels||{},codeTimes:r.codeTimes||{},scanHits:r.scanHits||{},scanStarted:r.scanStarted||{}};
+    // 旧客户端修改其他内容时保留已有来源。
+    const originArea=r.originArea===undefined?previous?.originArea:r.originArea;
+    if(originArea!==undefined && !["翻包","中心库"].includes(originArea))
+      return json({message:"请选择翻包或中心库"},400);
+    next={id,originArea,blackBoxLine,filmOverkill:r.filmOverkill,shellOverkill:r.shellOverkill,note:r.note||"",unknown:unknownBatches(r,previous,user.name,now),person:previous?.person||user.name,time:previous?.time||Date.now(),counts:r.counts,damageTypes:r.damageTypes||{},positions:r.positions||{},codes:r.codes||{},labels:r.labels||{},codeTimes:r.codeTimes||{},scanHits:r.scanHits||{},scanStarted:r.scanStarted||{}};
   }else if(request.method==="DELETE"&&previous){next={id,deleted:true};}
   else return json({},405);
   next.revision=crypto.randomUUID();next.operation=op;next.actor=user.name;
