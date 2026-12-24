@@ -42,8 +42,8 @@ const rows=[{person:"宁欣",note:"无异常 过12"},{person:"大茹",note:"无�
 assert.deepEqual(totals(rows),{film:29,shell:6,missing:2});
 assert.deepEqual(totals([]),{film:0,shell:0,missing:0});
 
-const changeLine=async (record,flag)=>{
- const body={...record,blackBoxLine:flag};
+const changeLine=async (record,flag,lineVersion)=>{
+ const body={...record,blackBoxLine:flag,lineVersion};
  const request=req("PUT",body,a);
  request.headers.set("If-Match",record.revision);
  return api.rounds(request,env,"/api/rounds/"+id);
@@ -56,4 +56,12 @@ const marked=await (await changeLine(preserved,true)).json();
 assert.equal(marked.blackBoxLine,true);
 const legacyEdit=await (await changeLine(marked,undefined)).json();
 assert.equal(legacyEdit.blackBoxLine,true);
-assert.equal((await (await changeLine(legacyEdit,false)).json()).blackBoxLine,false);
+let current=legacyEdit;
+for(const flag of [false,null,false,true,null]){
+ current=await (await changeLine(current,flag,2)).json();
+ assert.equal(current.blackBoxLine,flag??undefined);
+ assert.equal(Object.hasOwn(current,"blackBoxLine"),flag!==null);
+ assert.equal(current.lineVersion,undefined);
+}
+assert.equal((await changeLine(current,"false",2)).status,400);
+assert.equal((await changeLine(current,undefined,2)).status,400);

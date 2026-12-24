@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="audit-layout.css?v=1" />
   <link rel="stylesheet" href="updates.css?v=visible2" />    <style>
       #saveDialog .lineChoice{display:flex;align-items:center;gap:10px;min-height:44px;margin:8px 0;padding:0 10px;border:1px solid #52889266;border-radius:12px;color:#103647;background:#e3f7fb;font-size:15px;cursor:pointer}
-      #saveDialog #blackBoxLine{appearance:auto;flex:none;width:20px;height:20px;margin:0;padding:0;accent-color:#106571}
+      #saveDialog .lineChoice input[type=checkbox]{appearance:auto;flex:none;width:20px;height:20px;margin:0;padding:0;accent-color:#106571}
       #breakdown .lineCharts{grid-column:1/-1;margin:0;min-width:0}
       #breakdown .lineCharts>.panel:only-child{grid-column:1/-1}
       #breakdown .lineComparison{margin:16px 0;min-width:0}
@@ -82,9 +82,10 @@
 <!-- updates-start -->
     <nav id="releaseNav" aria-label="更新记录">
       <details>
-        <summary><b>更新记录</b><time datetime="2026-12-21">12.21</time><span>线体破损对比汇总</span></summary>
+        <summary><b>更新记录</b><time datetime="2026-12-24">12.24</time><span>线体选填与未分类统计</span></summary>
         <ol>
-          <li><time datetime="2026-12-21">12.21</time><div><strong>黑色不良品箱所属线体</strong><p>全部不良项明细上方新增线体对比表，件数和占比分格展示，黑箱线体整列标红。保存前可勾选整轮所属线体，下一轮默认不勾选。汇总盘新增点状破损来源占比和该线体上、中、下分布，旧轮次没有线体标记，计入未分类。新轮次未勾选时计入正常线体。</p></div></li>
+          <li><time datetime="2026-12-24">12.24</time><div><strong>所属线体选填</strong><p>保存或修改时可选黑色不良品箱所属线体、正常线体。再次点击可取消，两项都不选计入未分类。已保存的线体归属保留。</p></div></li>
+          <li><time datetime="2026-12-21">12.21</time><div><strong>黑色不良品箱所属线体</strong><p>全部不良项明细上方新增线体对比表，件数和占比分格展示，黑箱线体整列标红。保存前可勾选整轮所属线体，下一轮默认不勾选。汇总盘新增点状破损来源占比和该线体上、中、下分布，旧轮次没有线体标记，计入未分类。此项默认规则已于 12 月 24 日调整。</p></div></li>
           <li><time datetime="2026-12-20">12.20</time><div><strong>蓝膜二维码识别优化</strong><p>录入和核查时，识别失败会自动增强蓝膜与黑色码点的对比度。请将上方二维码对准画面中央，避开反光。</p></div></li>
           <li><time datetime="2026-12-20">12.20</time><div><strong>企微报表</strong><p>在全部不良项明细下方查看本期实时汇总，也可选择历史归档。右上角可复制完整 50 列或 32 个不良小项，完整报表从「刻码批次」开始粘贴。</p></div></li>
           <li><time datetime="2026-12-20">12.20</time><div><strong>漏杀统计</strong><p>在 TOP5汇总中选择「漏杀」，核对良品翻包数并填写漏杀数。系统按 BBA 或欧洲出货规则计算抽检总数和漏杀率，支持一键复制。</p></div></li>
@@ -268,7 +269,9 @@
           <label>壳体过杀（必填）<input id="shellOverkill" form="roundConfirm" required inputmode="numeric" pattern="[0-9]{1,9}" placeholder="件数"></label>
         </div>
         <small>没有过杀请填 0，两项都不计入不良总数。</small>
-        <label class="lineChoice"><input type="checkbox" id="blackBoxLine" form="roundConfirm">黑色不良品箱所属线体（选填）</label>
+        <label class="lineChoice"><input type="checkbox" id="blackBoxLine" form="roundConfirm">黑色不良品箱所属线体</label>
+        <label class="lineChoice"><input type="checkbox" id="normalLine" form="roundConfirm">正常线体</label>
+        <small>所属线体选填，整轮只选一项。都不勾选计入未分类。</small>
         <label for="roundNote">本轮备注（选填）</label>
         <textarea id="roundNote" rows="2" maxlength="500" placeholder="例如：条码被蓝膜覆盖，2 件按未知补录"></textarea>
         <form id="roundConfirm" method="dialog"><button value="cancel" formnovalidate autofocus>返回修改</button><button value="save">确认保存</button></form>
@@ -395,10 +398,10 @@
     <script src="vendor/jsQR.js"></script>
     <!-- 按依赖顺序加载各功能，最后由 main 初始化页面。 -->
     <script src="js/catalog-seed.js?v=cover4"></script>
-    <script src="js/state.js?v=edit1222"></script>
+    <script src="js/state.js?v=line1224"></script>
     <script src="js/entry.js?v=pole-grade-1"></script>
-    <script src="js/shared.js?v=line1221"></script>
-    <script src="js/dashboard.js?v=linegrid2"></script>
+    <script src="js/shared.js?v=line1224"></script>
+    <script src="js/dashboard.js?v=line1224"></script>
     <script src="js/navigation.js?v=draft-lease"></script>
     <script src="js/damage.js?v=pit3-1"></script>
     <script src="js/scanner.js?v=blue1220"></script>
@@ -406,7 +409,7 @@
     <script src="js/catalog.js?v=rings-1"></script>
     <script src="js/shell-audit.js?v=full-audit-1"></script>
     <script src="js/router.js?v=ice1"></script>
-    <script src="js/records.js?v=line1221"></script>
+    <script src="js/records.js?v=line1224"></script>
     <script src="js/end-day.js"></script>
     <script src="aurora.js?v=2"></script>
     <script src="js/main.js?v=draft-lease"></script>

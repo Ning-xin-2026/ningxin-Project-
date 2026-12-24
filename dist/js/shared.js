@@ -60,7 +60,7 @@ function showBatchNotice(rows, logSheets) {
 
 function roundContents(r){
   return JSON.stringify([r.counts,r.codes||{},r.damageTypes||{},r.positions||{},r.codeTimes||{},
-    r.scanHits||{},r.scanStarted||{},r.labels||{},r.note||"",r.filmOverkill,r.shellOverkill,r.blackBoxLine===true]);
+    r.scanHits||{},r.scanStarted||{},r.labels||{},r.note||"",r.filmOverkill,r.shellOverkill,r.blackBoxLine??null]);
 }
 let sharedRows = new Map();
 let refreshSequence = 0;
@@ -147,7 +147,7 @@ async function writeShared(id, record, revision, operation) {
     method:record?"PUT":"DELETE",
     headers:{"Authorization":"Bearer "+sessionStorage.getItem(tokenKey),"Content-Type":"application/json",
       "If-Match":revision||"", "X-Operation-Id":operation},
-    body:record?JSON.stringify(record):undefined
+    body:record?JSON.stringify({...record,lineVersion:2,blackBoxLine:record.blackBoxLine??null}):undefined
   });
   const result=await response.json();
   if(!response.ok){

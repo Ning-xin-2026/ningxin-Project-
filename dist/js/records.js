@@ -134,7 +134,7 @@ function renderRecords() {
         " · " +
         sum(r.counts) +
         " 件";
-      if(r.blackBoxLine)title.textContent+=" · 黑色不良品箱所属线体";
+      title.textContent+=" · "+roundLineLabel(r);
       info.textContent =
         clockFormat.format(r.time) +
         "\n" +
@@ -201,15 +201,27 @@ function renderRecords() {
 }
 
 // 保存前按固定编号展示非零项目，重名项也能逐一核对。
+function roundLineLabel(r){
+  return r.blackBoxLine===true?"黑色不良品箱所属线体":r.blackBoxLine===false?"正常线体":"线体未分类";
+}
 function reviewRound(round) {
   const dialog = el("saveDialog");
   el("saveTotal").textContent = round.person + " · 合计 " + sum(round.counts) + " 件";
   el("roundNote").value=round.note||"";
   el("roundNote").oninput=()=>{round.note=el("roundNote").value;persist();};
   // 两项都由本轮录入者填写。仅修改旧轮次时预填能从旧备注确定的那项。
-  const line=el("blackBoxLine");
+  const line=el("blackBoxLine"),normal=el("normalLine");
   line.checked=round.blackBoxLine===true;
-  line.onchange=()=>{round.blackBoxLine=line.checked;persist();};
+  normal.checked=round.blackBoxLine===false;
+  function readLine(){
+    if(line.checked || normal.checked)round.blackBoxLine=line.checked;
+    else delete round.blackBoxLine;
+  }
+  line.onchange=normal.onchange=event=>{
+    if(event.target.checked)(event.target===line?normal:line).checked=false;
+    readLine();
+    persist();
+  };
   const legacy=editing?roundOverkill(editing.record):{};
   for(const [key,source] of [["filmOverkill","film"],["shellOverkill","shell"]]){
     const input=el(key);
@@ -224,7 +236,7 @@ function reviewRound(round) {
   }
   el("roundConfirm").onsubmit=event=>{
     if(event.submitter?.value==="save"){
-      round.blackBoxLine=line.checked;
+      readLine();
       for(const key of ["filmOverkill","shellOverkill"])round[key]=Number(el(key).value);
       persist();
     }
@@ -321,7 +333,7 @@ function describeSnapshot(r){
       lines.push([code,subtypeNames[id]?.[(r.damageTypes?.[k]||0)-1],r.positions?.[k]].filter(Boolean).join(" "));
     }
   });
-  if(r.blackBoxLine)lines.push("黑色不良品箱所属线体");
+  lines.push(roundLineLabel(r));
   if(r.note)lines.push("备注："+r.note);
   return lines.join("\n");
 }

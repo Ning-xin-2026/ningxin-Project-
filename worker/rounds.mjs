@@ -153,11 +153,14 @@ async function rounds(request,env,path){
       return json({message:"蓝膜和壳体过杀均须填写非负整数，没有请填 0。未显示输入框请保留草稿后刷新。"},400);
     if(!validRound(r,catalog,previous))return json({message:"请核对数量、条码和项目启用状态"},400);
     const now=Date.now();
-    if(r.blackBoxLine!==undefined && typeof r.blackBoxLine!=="boolean")
+    // 新版明确提交 true / false / null。落库仍以缺少字段表示未分类。
+    const explicit=r.lineVersion===2;
+    if(typeof r.blackBoxLine!=="boolean" && r.blackBoxLine!==(explicit?null:undefined))
       return json({message:"请重新选择所属线体"},400);
-    // 缺少线体标记的历史轮次在修改其他内容时仍属未分类。
-    const blackBoxLine=previous && previous.blackBoxLine===undefined && r.blackBoxLine!==true
-      ? undefined : r.blackBoxLine??previous?.blackBoxLine;
+    // 旧页面未勾选时默认发 false，不能据此给未分类轮次指定正常线体。
+    const blackBoxLine=explicit ? r.blackBoxLine??undefined :
+      r.blackBoxLine===true ? true : r.blackBoxLine===false && previous?.blackBoxLine===true
+        ? undefined : previous?.blackBoxLine;
     next={id,blackBoxLine,filmOverkill:r.filmOverkill,shellOverkill:r.shellOverkill,note:r.note||"",unknown:unknownBatches(r,previous,user.name,now),person:previous?.person||user.name,time:previous?.time||Date.now(),counts:r.counts,damageTypes:r.damageTypes||{},positions:r.positions||{},codes:r.codes||{},labels:r.labels||{},codeTimes:r.codeTimes||{},scanHits:r.scanHits||{},scanStarted:r.scanStarted||{}};
   }else if(request.method==="DELETE"&&previous){next={id,deleted:true};}
   else return json({},405);

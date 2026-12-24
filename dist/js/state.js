@@ -57,7 +57,9 @@ function readDraft() {
       value.cloudId = saved.cloudId;
       if(typeof saved.barcodeLease==="string" && /^[0-9a-f-]{36}$/.test(saved.barcodeLease))value.barcodeLease=saved.barcodeLease;
       value.retryRevision=saved.retryRevision;
-      value.blackBoxLine=saved.blackBoxLine===true;
+      // 旧版草稿的 false 来自默认值，不能当作主动勾选。
+      if(saved.blackBoxLine===true || (saved.lineVersion===2 && saved.blackBoxLine===false))
+        value.blackBoxLine=saved.blackBoxLine;
       value.note=saved.note||"";
       for(const key of ["filmOverkill","shellOverkill"]){
         if(Number.isSafeInteger(saved[key])&&saved[key]>=0)value[key]=saved[key];
@@ -89,7 +91,7 @@ function persist() {
     return;
   }
   try {
-    localStorage.setItem(draftKey + ":" + username, JSON.stringify(draft));
+    localStorage.setItem(draftKey + ":" + username, JSON.stringify({...draft,lineVersion:2}));
     el("status").textContent = "草稿已保存到本机";
   } catch {
     el("status").textContent = "浏览器存储不可用，草稿尚未保存";

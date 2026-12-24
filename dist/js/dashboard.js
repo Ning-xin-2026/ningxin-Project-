@@ -488,7 +488,7 @@ function ringSpecs(reportRows,total,top){
       {name:"未分类",count:film.points-line.points-other}
     ];
     specs.push(
-      spec("点状破损 · 线体占比","按本期全部点状破损计算，旧轮次没有线体标记，计入未分类。新轮次未勾选时计入正常线体。","本期点状总数",film.points?sources:[],film.points,"ringLineSource"),
+      spec("点状破损 · 线体占比","按本期全部点状破损计算，未选线体的轮次计入未分类。","本期点状总数",film.points?sources:[],film.points,"ringLineSource"),
       spec("黑色不良品箱所属线体 · 点状位置","仅统计该线体的点状破损，未标位置单列。","该线体点状总数",line.positions,line.points,"ringLinePosition")
     );
     // 旧记录只计入未分类，分母仍包含无码件。
