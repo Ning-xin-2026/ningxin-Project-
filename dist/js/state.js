@@ -69,6 +69,7 @@ function readDraft() {
       value.positions=saved.positions||{};
       value.damageTypes = saved.damageTypes || {};
       value.codes = saved.codes || {};
+      convertMorningDraft(value);
       value.scanHits = saved.scanHits || {};
       value.scanStarted = saved.scanStarted || {};
       value.counts = saved.counts.slice();

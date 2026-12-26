@@ -234,6 +234,15 @@ const shellSubtypeTitles={
 const legacyPositions=["上","中","下"];
 const pointKinds=["单点","线条","密集","深度"];
 const filmPositions=[...legacyPositions,...pointKinds];
+// 更新前扫入但尚未保存的草稿也按扫码时刻转换，下午不再猜测旧位置。
+function convertMorningDraft(r){
+  if(!Array.isArray(r?.codes?.[14]))return;
+  const start=Date.parse("2026-12-26T00:00:00+08:00");
+  for(const code of r.codes[14]){
+    const key="code:"+code,at=r.codeTimes?.[key],i=legacyPositions.indexOf(r.positions?.[key]);
+    if(r.damageTypes?.[key]===1&&i>=0&&at>=start&&at<start+43200000)r.positions[key]=pointKinds[i];
+  }
+}
 function filmCodeText(round,code){
   const key="code:"+code;
   const parts=[subtypeNames[14][(round.damageTypes?.[key]||0)-1],round.positions?.[key]].filter(Boolean);

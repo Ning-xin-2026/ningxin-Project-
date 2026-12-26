@@ -102,7 +102,7 @@ test("线体对比区分全部破损、点状、未分类与无归属轮次",()=
 
 test("14.1 四类与未分类分母一致，14.2 不混入线条，导出保留分类",()=>{
  const api=Function(seed+read("worker/excel.mjs")+read("worker/rounds.mjs")+"\nreturn {validRound,seedItems,workbookSheets}")();
- const counts=Array(36).fill(0); counts[13]=6;
+ const counts=api.seedItems.map(()=>0); counts[13]=6;
  const record={counts,codes:{14:["a","b","c","d","e","f"]},positions:{},damageTypes:{},blackBoxLine:true,time:1};
  const kinds=["单点","线条","密集","深度"];
  record.codes[14].forEach((code,i)=>{

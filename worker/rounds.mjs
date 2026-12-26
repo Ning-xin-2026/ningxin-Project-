@@ -152,10 +152,11 @@ async function rounds(request,env,path){
     const catalog=(await readCatalog(bucket)).items;
     if(![r?.filmOverkill,r?.shellOverkill].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=999999999))
       return json({message:"蓝膜和壳体过杀均须填写非负整数，没有请填 0。未显示输入框请保留草稿后刷新。"},400);
+    if(r?.codes?.[14])convertMorningDraft(r);
     // 旧页面不能把新录入的上中下当成点状分类。已保存的历史位置仍可保留。
     if((Array.isArray(r?.codes?.[14])?r.codes[14]:[]).some(code=>{
       const key="code:"+code;
-      return r.damageTypes?.[key]===1 && legacyPositions.includes(r.positions?.[key]) &&
+      return !(r.codeTimes?.[key]<Date.parse("2026-12-26T00:00:00+08:00")) && r.damageTypes?.[key]===1 && legacyPositions.includes(r.positions?.[key]) &&
         (previous?.damageTypes?.[key]!==1||previous.positions?.[key]!==r.positions[key]);
     }))return json({message:"点状已改为四类，请刷新后重扫旧位置条码并选择分类。"},409);
     if(!validRound(r,catalog,previous))return json({message:"请核对数量、条码和项目启用状态"},400);
@@ -164,6 +165,7 @@ async function rounds(request,env,path){
     const explicit=r.lineVersion===2;
     if(typeof r.blackBoxLine!=="boolean" && r.blackBoxLine!==(explicit?null:undefined))
       return json({message:"请重新选择所属线体"},400);
+    if(r?.codes?.[14])convertMorningDraft(r);
     // 旧页面未勾选时默认发 false，不能据此给未分类轮次指定正常线体。
     const blackBoxLine=explicit ? r.blackBoxLine??undefined :
       r.blackBoxLine===true ? true : r.blackBoxLine===false && previous?.blackBoxLine===true
