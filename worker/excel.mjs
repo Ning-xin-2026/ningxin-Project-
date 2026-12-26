@@ -111,7 +111,7 @@ function workbookSheets(records,kind,catalog){
         if(!pages.has(sheet))pages.set(sheet,columns.map(()=>[]));
         if(c.id===14){
           const rank=filmPositions.indexOf(r.positions?.["code:"+code]);
-          pages.get(sheet)[i].push({text:filmCodeText(r,code),rank:rank<0?3:rank});
+          pages.get(sheet)[i].push({text:filmCodeText(r,code),rank:rank<0?filmPositions.length:rank});
         }else{
           const type=Number(r.damageTypes?.["code:"+code]||0);
           const subtype=shellSubtypeTitles[c.id]?.[type-1];
@@ -122,7 +122,7 @@ function workbookSheets(records,kind,catalog){
     for(const [title,cols] of pages){
       const filmColumn=columns.findIndex(c=>c.id===14);
       if(filmColumn>=0)cols[filmColumn]=cols[filmColumn]
-        .sort((a,b)=>(a.rank??3)-(b.rank??3)).map(v=>v.text??v);
+        .sort((a,b)=>(a.rank??filmPositions.length)-(b.rank??filmPositions.length)).map(v=>v.text??v);
       const rows=[header];for(let i=0;i<Math.max(...cols.map(c=>c.length));i++)rows.push(cols.map(c=>c[i]));
       pages.set(title,rows);
     }

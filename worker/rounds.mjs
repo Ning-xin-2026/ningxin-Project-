@@ -49,7 +49,8 @@ function validRound(r,catalog,previous){
   }
   // 父项决定可用的细类，重扫改判后仍只保存一个产品码。
   const filmKeys=new Set((r.codes?.[14]||[]).map(code=>"code:"+code));
-  if(Object.entries(r.positions||{}).some(([key,pos])=>!filmKeys.has(key)||!filmPositions.includes(pos)))return false;
+  if(Object.entries(r.positions||{}).some(([key,pos])=>!filmKeys.has(key)||!filmPositions.includes(pos)||
+    (pointKinds.includes(pos)&&r.damageTypes?.[key]!==1)))return false;
   const typeLimits=new Map();
   for(const [id,labels] of Object.entries(subtypeNames)){
     for(const code of r.codes?.[id]||[])typeLimits.set("code:"+code,labels.length);
@@ -151,6 +152,12 @@ async function rounds(request,env,path){
     const catalog=(await readCatalog(bucket)).items;
     if(![r?.filmOverkill,r?.shellOverkill].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=999999999))
       return json({message:"蓝膜和壳体过杀均须填写非负整数，没有请填 0。未显示输入框请保留草稿后刷新。"},400);
+    // 旧页面不能把新录入的上中下当成点状分类。已保存的历史位置仍可保留。
+    if((Array.isArray(r?.codes?.[14])?r.codes[14]:[]).some(code=>{
+      const key="code:"+code;
+      return r.damageTypes?.[key]===1 && legacyPositions.includes(r.positions?.[key]) &&
+        (previous?.damageTypes?.[key]!==1||previous.positions?.[key]!==r.positions[key]);
+    }))return json({message:"点状已改为四类，请刷新后重扫旧位置条码并选择分类。"},409);
     if(!validRound(r,catalog,previous))return json({message:"请核对数量、条码和项目启用状态"},400);
     const now=Date.now();
     // 新版明确提交 true / false / null。落库仍以缺少字段表示未分类。

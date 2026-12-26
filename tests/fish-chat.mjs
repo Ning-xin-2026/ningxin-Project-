@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import {DatabaseSync} from "node:sqlite";
 const code=readFileSync("worker/service.mjs","utf8");
 const requests=[];
-const mock=`const subtypeNames={};const fetch=async(url,init)=>{globalThis.fishTest.push(JSON.parse(init.body));return Response.json({choices:[{message:{content:JSON.parse(init.body).response_format?JSON.stringify({sql:"SELECT count(*) FROM closed_logs"}):"OK"}}]})};
+const mock=readFileSync("dist/js/catalog-seed.js","utf8")+`const fetch=async(url,init)=>{globalThis.fishTest.push(JSON.parse(init.body));return Response.json({choices:[{message:{content:JSON.parse(init.body).response_format?JSON.stringify({sql:"SELECT count(*) FROM closed_logs"}):"OK"}}]})};
 const readCatalog=async()=>({items:[{id:1,name:"划伤"}]});`;
 globalThis.fishTest=requests;
 const app=(await import("data:text/javascript;base64,"+Buffer.from(mock+code).toString("base64"))).default;

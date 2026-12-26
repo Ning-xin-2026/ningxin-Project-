@@ -67,6 +67,7 @@ function route() {
   }
   if (scanLookup || ((!editRoute || editing) && canWrite() && scanId >= 1 && scanItemAvailable(scanId))) page = "scanner";
   else scanId = 0;
+  if(scanId===14)setupPositionTools();
   selectPosition("");
   el("positionTools").hidden=page!=="scanner"||scanId!==14;
   const severity=page==="scanner"&&!scanLookup?severityGroup(scanId,damageType):null;

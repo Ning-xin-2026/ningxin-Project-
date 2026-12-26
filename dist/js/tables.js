@@ -76,11 +76,11 @@ function renderSheet(){
       }
       if (/^14\./.test(label)) {
         const matches = rows.slice(1).map(row => typeof row[column] === "string"
-          ? row[column].match(/^(.+)（点状 ([上中下])）$/u)
+          ? row[column].match(/^(.+)（点状 ([^（） ]+)）$/u)
           : null).filter(Boolean);
-        for (const position of ["上", "中", "下"]) {
+        for (const position of [...pointKinds,...legacyPositions.filter(name=>matches.some(m=>m[2]===name))]) {
           const positionCodes = matches.filter(match => match[2] === position).map(match => match[1]);
-          const caption = "复制点状" + position;
+          const caption = "复制" + (pointKinds.includes(position)?"":"旧位置 · ") + position;
           const button = boardNode("button", caption);
           button.type = "button";
           button.disabled = !positionCodes.length;

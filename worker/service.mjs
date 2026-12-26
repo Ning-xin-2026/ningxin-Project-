@@ -196,11 +196,11 @@ function fishDayContext(day,question){
 function fishRange(question,now=Date.now()){
   const day=86400000,offset=28800000,today=Math.floor((now+offset)/day)*day-offset;
   const q=question.normalize("NFKC").replace(/\s/g,"");
-  if(/^(?:查询?|统计)?(?:全部|所有)?归档(?:的)?(?:点状破损(?:上中下占比)?|不良汇总)$/.test(q))return {archive:true,point:q.includes("点状")};
+  if(/^(?:查询?|统计)?(?:全部|所有)?归档(?:的)?(?:点状破损(?:(?:上中下|分类)占比)?|不良汇总)$/.test(q))return {archive:true,point:q.includes("点状")};
   const yesterday=/昨天|昨日/.test(q);
   const week=/(?:近|过去|最近)(?:一|1)?周/.test(q);
   const m=q.match(/(?:最近|过去|近|前)([0-9]+|[一二两三四五六七八九十]+)(天|日|小时)/);
-  const point=/点状破损|破损.{0,6}点状|点状.{0,6}(?:位置|上中下|绝缘膜破损)|14\.1(?!\d)/.test(q);
+  const point=/点状破损|破损.{0,6}点状|点状.{0,6}(?:分类|位置|上中下|绝缘膜破损)|14\.1(?!\d)/.test(q);
   const span=q.match(/(20\d\d[-年])?(\d{1,2})[月-](\d{1,2})日?(?:到|至|~|—|-)(20\d\d[-年])?(?:(\d{1,2})[月-])?(\d{1,2})日?/);
   if(!m&&!yesterday&&!week&&!span&&!/本月|这个月/.test(q)&&!(point&&/今天|今日|当天/.test(q)))return null;
   const dt=new Date(today+offset),year=dt.getUTCFullYear();
@@ -234,7 +234,7 @@ async function fishRangeReport(db,items,{start,end,point,archive=false}){
     SELECT id,payload FROM live_rounds UNION ALL SELECT id,payload FROM closed_logs
   ) WHERE coalesce(json_extract(payload,'$.deleted'),0)=0 AND json_extract(payload,'$.time') BETWEEN ? AND ?`).bind(start,end).all();
   const totals=new Map(),days=new Map(),seen=new Set();
-  const fresh=()=>({件数:0,点状:0,上:0,中:0,下:0,未标:0});
+  const fresh=()=>({件数:0,点状:0,单点:0,线条:0,密集:0,深度:0,上:0,中:0,下:0,未标:0});
   const all=fresh(),parts=new Map();
   if(!archive)for(let t=Math.floor((start+28800000)/86400000)*86400000-28800000;t<=end;t+=86400000)days.set(stamp(t).slice(0,10),fresh());
   for(const {id,payload} of result.results){
@@ -252,18 +252,18 @@ async function fishRangeReport(db,items,{start,end,point,archive=false}){
         const key="code:"+code,kind=r.damageTypes?.[key],sub=subtypeNames[k]?.[kind-1];
         if(sub)parts.set(label+" · "+sub,(parts.get(label+" · "+sub)||0)+1);
         if(k!==14||kind!==1)continue;
-        const pos=r.positions?.[key],p=["上","中","下"].includes(pos)?pos:"未标";
+        const pos=r.positions?.[key],p=filmPositions.includes(pos)?pos:"未标";
         for(const row of [all,d]){row.点状++;row[p]++}
       }
     }
   }
   const sorted=m=>[...m].sort((a,b)=>b[1]-a[1]);
   const range=archive?"全部归档（不含本期）":stamp(start)+" 至 "+stamp(end);
-  const facts={北京时间:range,口径:archive?"只计归档，点状含未标位置，不含已删除":"首次保存时间，本期和归档，点状含未标位置，不含已删除",轮次:seen.size,合计:all,小项:sorted(totals),细类:sorted(parts),每日:archive?undefined:[...days]};
-  const posText=row=>["上","中","下","未标"].map(p=>p+" "+row[p]+(row.点状?"（"+(row[p]*100/row.点状).toFixed(2)+"%）":"")).join(" · ");
+  const facts={北京时间:range,口径:archive?"只计归档，点状含未分类，不含已删除":"首次保存时间，本期和归档，点状含未分类，不含已删除",轮次:seen.size,合计:all,小项:sorted(totals),细类:sorted(parts),每日:archive?undefined:[...days]};
+  const posText=row=>[...pointKinds,...legacyPositions.filter(p=>row[p]),"未标"].map(p=>(legacyPositions.includes(p)?"旧位置·":"")+p+" "+row[p]+(row.点状?"（"+(row[p]*100/row.点状).toFixed(2)+"%）":"")).join(" · ");
   const lines=[range+"（北京时间）",archive?"按轮次首次保存时间，排除已删除。":"按轮次首次保存时间，含本期和归档。"];
   if(point){
-    lines.push("点状破损 "+all.点状+" 件，分母含未标位置。",posText(all));
+    lines.push("点状破损 "+all.点状+" 件，分母含未分类。",posText(all));
     if(!archive)for(const [date,r] of days)lines.push(date+"　"+r.点状+" 件"+(r.点状?"\n"+posText(r):""));
   }else{
     lines.push("共 "+seen.size+" 轮，"+all.件数+" 件。",...facts.小项.map(([name,n])=>name+"　"+n+" 件"));
@@ -276,7 +276,7 @@ async function fishRangeReport(db,items,{start,end,point,archive=false}){
 async function fishLookup(env,secret,items,question,history){
   const schema=`你负责生成一条 SQLite 查询。仅输出 JSON {"sql":"SELECT ..."}，闲聊返回 {"sql":null}。禁止写入或读取系统信息。只取问题所需字段，统计在 SQL 内完成，明细按稳定顺序分页，每次最多200行。字段用中文别名。
 归档不设日期限制，归档或历史只用 closed_logs(id,day_id,payload)，closed_days(id,closed_at,person,rounds,pieces,codes) 为归档批次，closed_codes(round_id,item_id,code) 为归档条码，round_id 对应日志 id。未指定范围默认全部归档 UNION ALL 本期 live_rounds(id,revision,payload)，排除 coalesce(json_extract(payload,'$.deleted'),0)=1。本期条码 live_code_lookup(code,round_id,item_id)。条码匹配 COLLATE NOCASE。
-payload 是 JSON，person 填写人，note 备注，time 首次保存毫秒，unknown 缺码，filmOverkill 和 shellOverkill 过杀。按保存日期 date(json_extract(payload,'$.time')/1000,'unixepoch','+8 hours')，当前北京时间 ${new Date(Date.now()+28800000).toISOString().slice(0,19)}。counts 数组下标为小项编号减1，件数用 json_each(payload,'$.counts') 的 value，不能用码数替代。codes 按小项编号存条码数组，例如 json_each(payload,'$.codes."14"') c，分类 json_extract(payload,'$.damageTypes."code:'||c.value||'"')，位置 positions、扫码时间 codeTimes 同键。点状破损为14项分类1，位置上中下及未标。小项和分类序号从1开始：${JSON.stringify(items.map(i=>[i.id,i.name,subtypeNames[i.id]]))}
+payload 是 JSON，person 填写人，note 备注，time 首次保存毫秒，unknown 缺码，filmOverkill 和 shellOverkill 过杀。按保存日期 date(json_extract(payload,'$.time')/1000,'unixepoch','+8 hours')，当前北京时间 ${new Date(Date.now()+28800000).toISOString().slice(0,19)}。counts 数组下标为小项编号减1，件数用 json_each(payload,'$.counts') 的 value，不能用码数替代。codes 按小项编号存条码数组，例如 json_each(payload,'$.codes."14"') c，分类 json_extract(payload,'$.damageTypes."code:'||c.value||'"')，点状分类或旧位置 positions、扫码时间 codeTimes 同键。点状破损为14项分类1，分类单点、线条、密集、深度及未标，历史位置上中下单列，不转换。小项和分类序号从1开始：${JSON.stringify(items.map(i=>[i.id,i.name,subtypeNames[i.id]]))}
 修改历史 round_changes(seq,id,revision,changed_at,actor,action,period) 关联 round_revisions(id,revision,payload)，仅追溯时使用。临时占码 barcode_leases(code,owner,draft_id,expires)。批量异常 batch_journal(seq,entry)，entry 为 JSON，含 date,shift,place,name,found,first,a,total,closed。`;
   const messages=[{role:"system",content:schema},{role:"user",content:JSON.stringify({前文:history.slice(-4),问题:question})}];
   for(let attempt=0;attempt<2;attempt++){
@@ -304,7 +304,7 @@ async function fishChat(request,env){
   if(!body||typeof body!=="object")return json({},400);
   let report=null;
   if(body.search===true&&typeof body.question==="string"&&body.question.length<=1200&&!body.action){
-    const simple=/^(?:查数据库|查询?|统计)?(?:过去|最近|近|前)?(?:[一二两三四五六七八九十0-9]+[天日周]|昨天|今天|今日|本月|一周)(?:点状破损(?:上中下占比)?|不良汇总)$/.test(body.question.trim());
+    const simple=/^(?:查数据库|查询?|统计)?(?:过去|最近|近|前)?(?:[一二两三四五六七八九十0-9]+[天日周]|昨天|今天|今日|本月|一周)(?:点状破损(?:(?:上中下|分类)占比)?|不良汇总)$/.test(body.question.trim());
     const parsed=fishRange(body.question);
     const range=!env.fishRead||parsed?.archive||simple&&!parsed?.error?parsed:null;
     if(range?.error)return json({error:range.error},400);

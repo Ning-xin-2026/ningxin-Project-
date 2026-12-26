@@ -159,7 +159,7 @@ function ringPanel(title,description,centerLabel,slices,total,maskId,palette,wit
   return share;
 }
 
-// 形态以第14项总件数为分母；位置只统计确实标记上、中、下的产品。
+// 形态以第14项总件数为分母；分类仅统计点状破损，旧位置单列。
 function filmStats(rows){
   const forms=subtypeNames[14].map(name=>({name,count:0}));
   const positions=filmPositions.map(name=>({name,count:0}));
@@ -183,11 +183,11 @@ function filmStats(rows){
   if(unknown>0)forms.push({name:"未分类",count:unknown});
   const marked=sum(positions.map(item=>item.count));
   const points=forms[0].count;
-  if(points>marked)positions.push({name:"未标位置",count:points-marked});
+  if(points>marked)positions.push({name:"未分类",count:points-marked});
   return {total,marked,points,forms:forms.filter(item=>item.count),positions:positions.filter(item=>item.count)};
 }
 
-// 线体总量按 14 号全部件数，位置仅按该线体 14.1 点状件数。
+// 线体总量按 14 号全部件数，分类仅按该线体 14.1 点状件数。
 function lineBreakdown(rows){
   const summary=rows.find(row=>row.record.filmTotals);
   if(summary)return summary.record.filmTotals.lines;
@@ -274,10 +274,14 @@ function lineComparison(rows){
   }
   metric("全部破损",lines.map(line=>line.total));
   metric("点状破损",lines.map(line=>line.points));
-  filmPositions.forEach((name,i)=>metric("点状 · "+name,lines.map(line=>line.positions[i]),true));
+  for(const name of [...pointKinds,...legacyPositions]){
+    const values=lines.map(line=>line.positions[filmPositions.indexOf(name)]||0);
+    const old=legacyPositions.includes(name);
+    if(!old||values.some(Boolean))metric((old?"旧位置 · ":"点状 · ")+name,values,true);
+  }
   const missing=lines.map(line=>line.points-sum(line.positions));
-  if(missing.some(n=>n>0))metric("未标位置",missing,true);
-  panel.append(table,boardNode("p","破损、点状破损按本期同类总数计算占比。上、中、下按各线体点状破损总数计算占比。"));
+  if(missing.some(n=>n>0))metric("点状 · 未分类",missing,true);
+  panel.append(table,boardNode("p","破损、点状破损按本期同类总数计算占比。点状各分类按所属线体的点状破损总数计算占比。"));
   return panel;
 }
 
@@ -324,7 +328,7 @@ function renderBoard(demo = false) {
       const sample={counts:sampleCounts,codes:{14:codes},damageTypes:{},positions:{}};
       codes.forEach((code,i)=>{
         sample.damageTypes["code:"+code]=1+i%4;
-        if(i%4!==2)sample.positions["code:"+code]=filmPositions[i%3];
+        if(i%5!==4)sample.positions["code:"+code]=pointKinds[i%4];
       });
       reportRows=[{record:sample}];
     }
@@ -505,9 +509,9 @@ function ringSpecs(reportRows,total,top){
     const film=filmStats(reportRows);
     specs.push(
       spec("绝缘膜破损 · 形态占比","按全部绝缘膜破损件数计算。","破损总数（pcs）",film.forms,film.total,"ringFilmShape"),
-      spec("绝缘膜破损 · 点状位置分布","只统计点状破损的上、中、下位置。","点状总数（pcs）",film.positions,film.points,"ringFilmPosition")
+      spec("绝缘膜破损 · 点状分类分布","单点、线条、密集、深度按全部点状破损计算占比。","点状总数（pcs）",film.positions,film.points,"ringFilmPosition")
     );
-    // 普通账号按整轮标记筛选，汇总账号只接收点状数量与位置合计。
+    // 普通账号按整轮标记筛选，汇总账号只接收点状数量与分类合计。
     const line=filmStats(reportRows.flatMap(row=>{
       const points=row.record.filmTotals?.linePoints;
       if(points)return [{record:{counts:[],filmTotals:{forms:[points.count],positions:points.positions}}}];
@@ -525,7 +529,7 @@ function ringSpecs(reportRows,total,top){
     ];
     specs.push(
       spec("点状破损 · 线体占比","按本期全部点状破损计算，未选线体的轮次计入未分类。","本期点状总数",film.points?sources:[],film.points,"ringLineSource"),
-      spec("黑色不良品箱所属线体 · 点状位置","仅统计该线体的点状破损，未标位置单列。","该线体点状总数",line.positions,line.points,"ringLinePosition")
+      spec("黑色不良品箱所属线体 · 点状分类","仅统计该线体的点状破损，未分类单列。","该线体点状总数",line.positions,line.points,"ringLinePosition")
     );
     // 旧记录只计入未分类，分母仍包含无码件。
     const poleGrades=gradedShellStats(reportRows,6);

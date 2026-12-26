@@ -230,7 +230,10 @@ const shellSubtypeTitles={
 };
 
 // 条码用于去重，分类和位置只在展示条码时拼接。
-const filmPositions=["上","中","下"];
+// 汇总接口保留旧位置的前三个下标，历史记录不推断为新分类。
+const legacyPositions=["上","中","下"];
+const pointKinds=["单点","线条","密集","深度"];
+const filmPositions=[...legacyPositions,...pointKinds];
 function filmCodeText(round,code){
   const key="code:"+code;
   const parts=[subtypeNames[14][(round.damageTypes?.[key]||0)-1],round.positions?.[key]].filter(Boolean);

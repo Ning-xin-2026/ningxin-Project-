@@ -69,7 +69,14 @@
       #historyBody button.restoreAction{background:#8c301f}
     </style>
   <link rel="stylesheet" href="aurora.css?v=wc1220" />
-  </head>
+    <style>
+    #positionTools:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+    #positionTools[data-point="true"]:not([hidden]){grid-template-columns:repeat(4,minmax(0,1fr))}
+    #positionTools span{grid-column:1/-1}
+    #positionTools button{min-width:0;padding:9px 2px;min-height:44px}
+    #positionTools button[aria-pressed="true"]{background:#a9f6ea!important;color:#092a3a!important}
+  </style>
+</head>
   <body class="inLogin">
     <iframe title="品质工作台" id="aurora" hidden allow="fullscreen"></iframe>
     <a id="iceSkip" href="#modules" hidden>查看工作总览</a>
@@ -106,8 +113,9 @@
 <!-- updates-start -->
     <nav id="releaseNav" aria-label="更新记录">
       <details>
-        <summary><b>更新记录</b><time datetime="2026-12-24">12.24</time><span>圆环开关与不良来源汇总</span></summary>
+        <summary><b>更新记录</b><time datetime="2026-12-26">12.26</time><span>点状破损四类统计</span></summary>
         <ol>
+          <li><time datetime="2026-12-26">12.26</time><div><strong>14.1 点状破损分类</strong><p>扫码前选单点、线条、密集或深度，再次点选可取消。汇总盘、线体对比及条码表同步显示。12 月 26 日上午的上、中、下依次转为单点、线条、密集，往期位置保留。</p></div></li>
           <li><time datetime="2026-12-24">12.24</time><div><strong>圆环图开关</strong><p>在不良项与图表管理中，点按 ON / OFF 即可切换圆环图的显示状态。</p></div></li>
           <li><time datetime="2026-12-24">12.24</time><div><strong>翻包与中心库不良汇总</strong><p>保存前核对来源，代录时可改选。汇总盘按来源显示不良总数、壳体和蓝膜件数。旧记录优先读取备注，未注明来源时按原填写人归类。</p></div></li>
           <li><time datetime="2026-12-24">12.24</time><div><strong>所属线体选填</strong><p>保存或修改时可选黑色不良品箱所属线体、正常线体。再次点击可取消，两项都不选计入未分类。已保存的线体归属保留。</p></div></li>
@@ -330,9 +338,7 @@
             <span class="cameraGuide" aria-hidden="true"></span>
             <span id="cameraState" role="status">准备相机</span>
           </div>
-          <div id="positionTools" class="viewTools" role="group" aria-label="记录位置" hidden><span>记录位置</span>
-            <button type="button" aria-pressed="false">上</button><button type="button" aria-pressed="false">中</button><button type="button" aria-pressed="false">下</button>
-          </div>
+          <div id="positionTools" class="viewTools" role="group" aria-label="记录位置" hidden></div>
           <div id="severityTools" class="viewTools" role="group" aria-label="记录程度" hidden><span>记录程度</span>
             <button type="button" aria-pressed="false">轻</button><button type="button" aria-pressed="false">中</button><button type="button" aria-pressed="false">重</button>
           </div>
@@ -428,18 +434,18 @@
     </main>
     <script src="vendor/jsQR.js"></script>
     <!-- 按依赖顺序加载各功能，最后由 main 初始化页面。 -->
-    <script src="js/catalog-seed.js?v=origin1224"></script>
+    <script src="js/catalog-seed.js?v=point1226"></script>
     <script src="js/state.js?v=origin1224"></script>
     <script src="js/entry.js?v=pole-grade-1"></script>
     <script src="js/shared.js?v=origin1224"></script>
-    <script src="js/dashboard.js?v=origin1224"></script>
+    <script src="js/dashboard.js?v=point1226"></script>
     <script src="js/navigation.js?v=draft-lease"></script>
-    <script src="js/damage.js?v=pit3-1"></script>
+    <script src="js/damage.js?v=point1226"></script>
     <script src="js/scanner.js?v=blue1220"></script>
-    <script src="js/tables.js?v=pit3-1"></script>
+    <script src="js/tables.js?v=point1226"></script>
     <script src="js/catalog.js?v=switch1224"></script>
     <script src="js/shell-audit.js?v=full-audit-1"></script>
-    <script src="js/router.js?v=ice1"></script>
+    <script src="js/router.js?v=point1226"></script>
     <script src="js/records.js?v=origin1224"></script>
     <script src="js/end-day.js"></script>
     <script src="aurora.js?v=2"></script>
@@ -454,6 +460,6 @@
     <script defer src="pet/previous.js?v=5"></script>
     <script defer src="pet/top5.js?v=miss1220"></script>
     <script defer src="pet/workbench.js?v=top5"></script>
-    <link rel="stylesheet" href="pet/chat.css?v=chat2" /><script defer src="pet/chat.js?v=archive3"></script><!-- pet-end -->
+    <link rel="stylesheet" href="pet/chat.css?v=chat2" /><script defer src="pet/chat.js?v=point1226"></script><!-- pet-end -->
   </body>
 </html>

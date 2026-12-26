@@ -43,13 +43,25 @@ function selectPosition(value){
     button.setAttribute("aria-pressed",String(button.textContent===value));
 }
 const positionTools = el("positionTools");
+function setupPositionTools(){
+  const point=damageType===1;
+  const label=point?"点状分类":"记录位置";
+  positionTools.dataset.point=String(point);
+  positionTools.setAttribute("aria-label",label);
+  positionTools.replaceChildren(boardNode("span",label),...(point?pointKinds:legacyPositions).map(name=>{
+    const button=boardNode("button",name);
+    button.type="button";
+    button.setAttribute("aria-pressed","false");
+    return button;
+  }));
+}
 positionTools.addEventListener("pointerdown", event => {
   if (event.target.closest("button")) event.preventDefault();
 });
 positionTools.onclick = event => {
   const button = event.target.closest("button");
   const value = button?.textContent.trim();
-  if (scanId === 14 && filmPositions.includes(value)) {
+  if (scanId === 14 && (damageType===1?pointKinds:legacyPositions).includes(value)) {
     selectPosition(selectedPosition === value ? "" : value);
   }
 };
@@ -83,7 +95,7 @@ function damageDetail(round,id){
         if(n)parts.push(pos+" "+n);
         remaining-=n;
       }
-      if(parts.length && remaining)parts.push("未记位置 "+remaining);
+      if(parts.length && remaining)parts.push((type===1?"未分类 ":"未记位置 ")+remaining);
       detail.push((damageNames[type-1]||"未分类")+" "+count+" 件"+(parts.length?"（"+parts.join("、")+"）":""));
     }
     return detail.join(" · ");
@@ -125,7 +137,7 @@ function showSubtypeChoices(id){
 function chooseDamageType(code){
   const old=typeOfDamage(draft,code),target=damageType||old;
   const previous=draft.positions?.["code:"+code]||"";
-  const next=scanId===14?(selectedPosition||previous):"";
+  const next=scanId===14?(selectedPosition||(old===target?previous:"")):"";
   const options=el("classifyOptions");
   options.replaceChildren();
   el("classifyCode").textContent="产品码："+code;
