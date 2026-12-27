@@ -9,8 +9,8 @@ main{display:flex;flex:1;min-height:0}aside{width:220px;border-top:1px solid #15
 article{flex:1;min-width:0;display:flex;flex-direction:column}nav{padding:0;gap:0;overflow:auto;flex:none}nav a{padding:10px 18px;white-space:nowrap;color:#c7c9ce;border-bottom:3px solid transparent}
 a.on{background:#374760;color:#fff;border-radius:5px}nav a.on{background:#1e1f22;border-bottom-color:#548af7;border-radius:0}
 section{padding:14px 22px;background:#22252b;border-bottom:1px solid #393b40}h1{font-size:18px;margin:0 0 4px;color:#eef1f8}p{margin:0;color:#adb4bf}
-pre{flex:1;min-height:0;overflow:auto;margin:0;padding:12px 0 55vh;tab-size:2;font:14px/1.8 Consolas,monospace;counter-reset:n;touch-action:pan-x pan-y}
-code{display:block;width:max-content;min-width:100%}span{display:block;counter-increment:n;min-height:1.8em}span:before{content:counter(n);display:inline-block;text-align:right;width:4ch;padding:0 14px;color:#838991;background:#1e1f22;position:sticky;left:0;margin-right:14px;border-right:1px solid #303238;user-select:none}span:hover,span:target{background:#293444}
+pre{flex:1;min-height:0;overflow:auto;margin:0;padding:12px 0;tab-size:2;font:14px/1.8 Consolas,monospace;counter-reset:n;touch-action:pan-x pan-y}
+pre:after{content:"";display:block;height:95%}code{display:block;width:max-content;min-width:100%}span{display:block;counter-increment:n;min-height:1.8em}span:before{content:counter(n);display:inline-block;text-align:right;width:4ch;padding:0 14px;color:#838991;background:#1e1f22;position:sticky;left:0;margin-right:14px;border-right:1px solid #303238;user-select:none}span:hover,span:target{background:#293444}
 i{font-style:normal;color:#cf8e6d}b{font-weight:400;color:#88b880}em{font-style:normal;color:#929ba9}u{text-decoration:none;color:#75b7ef}
 footer{border-top:1px solid #41444b;flex-wrap:wrap;gap:4px 16px;font-size:13px}footer a{margin-left:auto}
 @media(max-width:740px){aside{display:none}header,footer{padding:8px 12px;gap:7px;font-size:12px}nav a{padding:8px 6px;font-size:12px}section{padding:10px 12px;font-size:12px}h1{font-size:16px}pre{font-size:12px}span:before{padding:0 6px;margin-right:8px;width:3ch}}
