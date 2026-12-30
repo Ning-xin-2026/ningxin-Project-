@@ -79,7 +79,7 @@ function renderSheet(){
           ? row[column].match(/^(.+)（点状 ([^（） ]+(?:（[小大]）)?)）$/u)
           : null).filter(Boolean);
         for (const position of [...pointKinds,...[...priorKinds,...legacyPositions].filter(name=>matches.some(m=>m[2]===name))]) {
-          const positionCodes = matches.filter(match => match[2] === position).map(match => match[1]);
+          const positionCodes = matches.filter(match => pointGroup(match[2]) === position).map(match => match[1]);
           const caption = "复制" + (pointKinds.includes(position)?"":priorKinds.includes(position)?"旧分类 · ":"旧位置 · ") + position;
           const button = boardNode("button", caption);
           button.type = "button";

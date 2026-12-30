@@ -234,7 +234,7 @@ async function fishRangeReport(db,items,{start,end,point,archive=false}){
     SELECT id,payload FROM live_rounds UNION ALL SELECT id,payload FROM closed_logs
   ) WHERE coalesce(json_extract(payload,'$.deleted'),0)=0 AND json_extract(payload,'$.time') BETWEEN ? AND ?`).bind(start,end).all();
   const totals=new Map(),days=new Map(),seen=new Set();
-  const fresh=()=>({件数:0,点状:0,单点:0,线条:0,密集:0,深度:0,"密集（小）":0,"密集（大）":0,上:0,中:0,下:0,未标:0});
+  const fresh=()=>({件数:0,点状:0,单点:0,密集:0,线状:0,深度:0,上:0,中:0,下:0,未标:0});
   const all=fresh(),parts=new Map();
   if(!archive)for(let t=Math.floor((start+28800000)/86400000)*86400000-28800000;t<=end;t+=86400000)days.set(stamp(t).slice(0,10),fresh());
   for(const {id,payload} of result.results){
@@ -252,7 +252,7 @@ async function fishRangeReport(db,items,{start,end,point,archive=false}){
         const key="code:"+code,kind=r.damageTypes?.[key],sub=subtypeNames[k]?.[kind-1];
         if(sub)parts.set(label+" · "+sub,(parts.get(label+" · "+sub)||0)+1);
         if(k!==14||kind!==1)continue;
-        const pos=r.positions?.[key],p=filmPositions.includes(pos)?pos:"未标";
+        const pos=pointGroup(r.positions?.[key]),p=filmPositions.includes(pos)?pos:"未标";
         for(const row of [all,d]){row.点状++;row[p]++}
       }
     }
@@ -276,7 +276,7 @@ async function fishRangeReport(db,items,{start,end,point,archive=false}){
 async function fishLookup(env,secret,items,question,history){
   const schema=`你负责生成一条 SQLite 查询。仅输出 JSON {"sql":"SELECT ..."}，闲聊返回 {"sql":null}。禁止写入或读取系统信息。只取问题所需字段，统计在 SQL 内完成，明细按稳定顺序分页，每次最多200行。字段用中文别名。
 归档不设日期限制，归档或历史只用 closed_logs(id,day_id,payload)，closed_days(id,closed_at,person,rounds,pieces,codes) 为归档批次，closed_codes(round_id,item_id,code) 为归档条码，round_id 对应日志 id。未指定范围默认全部归档 UNION ALL 本期 live_rounds(id,revision,payload)，排除 coalesce(json_extract(payload,'$.deleted'),0)=1。本期条码 live_code_lookup(code,round_id,item_id)。条码匹配 COLLATE NOCASE。
-payload 是 JSON，person 填写人，note 备注，time 首次保存毫秒，unknown 缺码，filmOverkill 和 shellOverkill 过杀。按保存日期 date(json_extract(payload,'$.time')/1000,'unixepoch','+8 hours')，当前北京时间 ${new Date(Date.now()+28800000).toISOString().slice(0,19)}。counts 数组下标为小项编号减1，件数用 json_each(payload,'$.counts') 的 value，不能用码数替代。codes 按小项编号存条码数组，例如 json_each(payload,'$.codes."14"') c，分类 json_extract(payload,'$.damageTypes."code:'||c.value||'"')，点状分类或旧位置 positions、扫码时间 codeTimes 同键。点状破损为14项分类1，分类单点、线条、密集（小）、密集（大），旧分类密集和深度独立保留及未标，历史位置上中下单列，不转换。小项和分类序号从1开始：${JSON.stringify(items.map(i=>[i.id,i.name,subtypeNames[i.id]]))}
+payload 是 JSON，person 填写人，note 备注，time 首次保存毫秒，unknown 缺码，filmOverkill 和 shellOverkill 过杀。按保存日期 date(json_extract(payload,'$.time')/1000,'unixepoch','+8 hours')，当前北京时间 ${new Date(Date.now()+28800000).toISOString().slice(0,19)}。counts 数组下标为小项编号减1，件数用 json_each(payload,'$.counts') 的 value，不能用码数替代。codes 按小项编号存条码数组，例如 json_each(payload,'$.codes."14"') c，分类 json_extract(payload,'$.damageTypes."code:'||c.value||'"')，点状分类或旧位置 positions、扫码时间 codeTimes 同键。点状破损为14项分类1，分类单点、密集、线状，密集含密集（小）和密集（大），线状含线条，旧深度及未标单列，历史位置上中下单列，不转换。小项和分类序号从1开始：${JSON.stringify(items.map(i=>[i.id,i.name,subtypeNames[i.id]]))}
 修改历史 round_changes(seq,id,revision,changed_at,actor,action,period) 关联 round_revisions(id,revision,payload)，仅追溯时使用。临时占码 barcode_leases(code,owner,draft_id,expires)。批量异常 batch_journal(seq,entry)，entry 为 JSON，含 date,shift,place,name,found,first,a,total,closed。`;
   const messages=[{role:"system",content:schema},{role:"user",content:JSON.stringify({前文:history.slice(-4),问题:question})}];
   for(let attempt=0;attempt<2;attempt++){

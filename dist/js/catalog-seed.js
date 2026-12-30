@@ -232,10 +232,15 @@ const shellSubtypeTitles={
 // 条码用于去重，分类和位置只在展示条码时拼接。
 // 汇总接口保留旧位置的前三个下标，历史记录不推断为新分类。
 const legacyPositions=["上","中","下"];
-const pointKinds=["单点","线条","密集（小）","密集（大）"];
-const priorKinds=["密集","深度"];
-// 保留旧汇总数组的索引，新增两档追加在末尾。
-const filmPositions=[...legacyPositions,"单点","线条",...priorKinds,...pointKinds.slice(2)];
+const pointKinds=["单点","密集","线状"];
+const priorKinds=["深度"];
+// 保留旧汇总数组索引，历史原值只在统计和分类复制时归并。
+const filmPositions=[...legacyPositions,"单点","线条","密集","深度","密集（小）","密集（大）","线状"];
+function pointGroup(name){
+  if(name==="线条")return "线状";
+  if(name==="密集（小）"||name==="密集（大）")return "密集";
+  return name;
+}
 // 更新前扫入但尚未保存的草稿也按扫码时刻转换，下午不再猜测旧位置。
 function convertMorningDraft(r){
   if(!Array.isArray(r?.codes?.[14]))return;

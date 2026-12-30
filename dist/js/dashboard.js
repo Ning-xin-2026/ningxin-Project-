@@ -160,22 +160,25 @@ function ringPanel(title,description,centerLabel,slices,total,maskId,palette,wit
 }
 
 // 形态以第14项总件数为分母；分类仅统计点状破损，旧位置单列。
+function groupCount(values,name){
+  return filmPositions.reduce((n,key,i)=>n+(pointGroup(key)===name?(values[i]||0):0),0);
+}
 function filmStats(rows){
   const forms=subtypeNames[14].map(name=>({name,count:0}));
-  const positions=filmPositions.map(name=>({name,count:0}));
+  const positions=[...pointKinds,...priorKinds,...legacyPositions].map(name=>({name,count:0}));
   let total=0;
   for(const {record} of rows){
     total+=record.counts[13]||0;
     if(record.filmTotals){
       forms.forEach((item,i)=>{item.count+=record.filmTotals.forms[i]||0;});
-      positions.forEach((item,i)=>{item.count+=record.filmTotals.positions[i]||0;});
+      positions.forEach(item=>{item.count+=groupCount(record.filmTotals.positions,item.name);});
       continue;
     }
     for(const code of record.codes?.[14]||[]){
       const key="code:"+code;
       const form=forms[(record.damageTypes?.[key]||0)-1];
       if(form)form.count++;
-      const position=positions.find(item=>item.name===record.positions?.[key]);
+      const position=positions.find(item=>item.name===pointGroup(record.positions?.[key]));
       if(form===forms[0] && position)position.count++;
     }
   }
@@ -275,7 +278,7 @@ function lineComparison(rows){
   metric("全部破损",lines.map(line=>line.total));
   metric("点状破损",lines.map(line=>line.points));
   for(const name of [...pointKinds,...priorKinds,...legacyPositions]){
-    const values=lines.map(line=>line.positions[filmPositions.indexOf(name)]||0);
+    const values=lines.map(line=>groupCount(line.positions,name));
     const old=legacyPositions.includes(name);
     if(pointKinds.includes(name)||values.some(Boolean))metric((old?"旧位置 · ":priorKinds.includes(name)?"旧分类 · ":"点状 · ")+name,values,true);
   }
@@ -328,7 +331,7 @@ function renderBoard(demo = false) {
       const sample={counts:sampleCounts,codes:{14:codes},damageTypes:{},positions:{}};
       codes.forEach((code,i)=>{
         sample.damageTypes["code:"+code]=1+i%4;
-        if(i%5!==4)sample.positions["code:"+code]=pointKinds[i%4];
+        if(i%5!==4)sample.positions["code:"+code]=pointKinds[i%pointKinds.length];
       });
       reportRows=[{record:sample}];
     }
@@ -509,7 +512,7 @@ function ringSpecs(reportRows,total,top){
     const film=filmStats(reportRows);
     specs.push(
       spec("绝缘膜破损 · 形态占比","按全部绝缘膜破损件数计算。","破损总数（pcs）",film.forms,film.total,"ringFilmShape"),
-      spec("绝缘膜破损 · 点状分类分布","单点、线条、密集（小）、密集（大）按全部点状破损计算占比。","点状总数（pcs）",film.positions,film.points,"ringFilmPosition")
+      spec("绝缘膜破损 · 点状分类分布","单点、密集、线状按全部点状破损计算占比。","点状总数（pcs）",film.positions,film.points,"ringFilmPosition")
     );
     // 普通账号按整轮标记筛选，汇总账号只接收点状数量与分类合计。
     const line=filmStats(reportRows.flatMap(row=>{
