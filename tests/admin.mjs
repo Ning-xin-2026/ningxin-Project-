@@ -56,3 +56,18 @@ test("未授权、只读、导出、权限撤回均由服务端校验",async t=>
    for(const path of ["access","report"])assert.equal((await viewer(path,{})).status,403);
  }
 });
+test("批量追溯跨本期和归档，保留同码历史并限制权限与批量大小",async t=>{
+ const {db,client}=setup(t),api=await client("宁欣"),other=await client("进博");
+ const body={codes:["abc","ABC","DEF","missing"]};
+ assert.equal((await other("trace",body)).status,403);
+ for(const codes of [[],Array(41).fill("abc"),[" "],[1],["x".repeat(257)]])assert.equal((await api("trace",{codes})).status,400);
+ const data={time:Date.now(),person:"进博",codes:{14:["ABC","DEF","PRIVATE"]},damageTypes:{"code:ABC":1},positions:{"code:ABC":"单点"}};
+ db.prepare("INSERT INTO live_rounds VALUES(?,?,?)").run("now","rev",JSON.stringify(data));
+ db.prepare("INSERT INTO closed_days VALUES(?,?,?,?,?,?)").run("day",data.time,"宁欣",1,1,1);
+ db.prepare("INSERT INTO closed_logs VALUES(?,?,?)").run("prev","day",JSON.stringify({...data,time:data.time-2000,codes:{14:["ABC"]}}));
+ db.prepare("INSERT INTO closed_codes VALUES(?,?,?)").run("prev",14,"ABC");
+ const r=await (await api("trace",body)).json();
+ assert.deepEqual(r.map(x=>x.code),["ABC","DEF","ABC"]);
+ assert.equal(r[0].date,"本期");assert.equal(r[2].id,"prev");assert.match(r[0].kind,/单点/);
+ assert.equal((await (await api("trace?code=abc")).json()).length,2);
+});

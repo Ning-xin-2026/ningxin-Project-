@@ -115,3 +115,11 @@ form input,form select{width:155px}
   #dayPicker{grid-template-columns:38px minmax(0,1fr) 38px auto;gap:4px}
   #dayPicker input{font-size:14px;padding:0}
 }
+#batch textarea{display:block;width:100%;min-width:0;border:1px solid #cdd8ea;border-radius:14px;padding:12px;font:16px/1.5 monospace;resize:vertical;background:#f7faff;color:#152339}
+#batch textarea:focus{outline:2px solid #1267fa}
+#batch small{color:#56667e;margin-right:auto}
+#batchResult .scroll{max-height:60vh}
+#batchResult th{position:sticky;top:0;z-index:1}
+#batchResult td:nth-child(3){color:#175ab8;font-weight:600}
+#batchResult td:nth-child(2){max-width:260px;overflow-wrap:anywhere;white-space:normal;font-family:monospace}
+#batchResult td button{white-space:normal;overflow-wrap:anywhere}

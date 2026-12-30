@@ -178,7 +178,8 @@ async function load(){
   $("nav").innerHTML=labels.map((l,i)=>i===7&&me.level!=="owner"||i===6&&!canExport()?"":'<button class="'+(page===i?"active":"")+'" data-act="nav" data-val="'+i+'">'+icon(i)+l+'</button>').join("");
   $("content").innerHTML=empty("正在读取…");
   if(page===5){
-    $("content").innerHTML=card("条码追溯",'<form id="trace"><input name="code" style="width:min(360px,100%)" placeholder="输入完整电芯条码" required maxlength="256"><button class="blue">查询全部历史</button></form><div id="hits" class="muted">查询本期和已归档电芯，不受日期筛选限制。</div>');
+    $("content").innerHTML=card("条码追溯",'<form id="trace"><input name="code" style="width:min(360px,100%)" placeholder="输入完整电芯条码" required maxlength="256"><button class="blue">查询全部历史</button></form><div id="hits" class="muted">查询本期和已归档电芯，不受日期筛选限制。</div>')+batchPanel();
+    initBatch();
     return;
   }
   if(page===7){
@@ -228,6 +229,74 @@ async function detail(args={},idx=0){
   modal("归档明细"+(args.kind?" · "+args.kind:""),'<form id="filter">'+fields+'<button class="blue">筛选</button>'+button("重置","clear")+'</form>'+pagination+
     table("归档日 录入人 区域 线体 不良项 子分类 条码 件数 录入时间 备注 轮次",data.rows.map(([date,id,n,a,l,item,k,c,count,t,note])=>[date,...[n,a,l,item,k].map(esc),c?button(c,"trace",c):"—",count,clock(t),esc(note),esc(id)])));
 }
+function batchPanel(){
+  return card("批量查询",`<p class="muted">粘贴 Excel 多行多列，或用空格、逗号、分号分隔。查询本期和全部归档。</p>
+    <form id="batch"><textarea name="codes" rows="5" required aria-label="批量条码" spellcheck="false" placeholder="在这里粘贴电芯条码"></textarea>
+    <small id="batchCount">最多 5,000 条</small><button type="reset">清空</button><button class="blue">批量查询</button></form>
+    <section id="batchResult"></section>`);
+}
+const splitCodes=s=>s.toUpperCase().split(/[\s,，、;；]+/).filter(Boolean);
+function initBatch(){
+  const f=$("batch"),input=f.elements.codes,out=$("batchResult");
+  let version=0;
+  f.onreset=input.oninput=e=>{
+    version++;
+    const codes=e.type==="reset"?[]:splitCodes(input.value);
+    $("batchCount").textContent=codes.length?codes.length+" 条 · 去重后 "+new Set(codes).size+" 条":"最多 5,000 条";
+    out.replaceChildren();
+    f.querySelector(".blue").disabled=false;
+  };
+  f.onsubmit=async e=>{
+    e.preventDefault();
+    const codes=splitCodes(input.value),unique=[...new Set(codes)],seq=++version;
+    if(!codes.length||codes.length>5000||codes.some(c=>c.length>256)){
+      out.textContent="请粘贴 1 至 5,000 条条码，每条最多 256 个字符。";return;
+    }
+    const found=new Map(),submit=f.querySelector(".blue");
+    submit.disabled=true;
+    try{
+      for(let i=0;i<unique.length;i+=40){
+        out.textContent="正在查询 "+i+" / "+unique.length;
+        const hits=await api("trace",{},{codes:unique.slice(i,i+40)});
+        if(seq!==version||!f.isConnected)return;
+        for(const r of hits){
+          if(!found.has(r.code))found.set(r.code,[]);
+          found.get(r.code).push(r);
+        }
+      }
+      const seen=new Set(),rows=[];
+      codes.forEach((code,i)=>{
+        const hits=found.get(code)||[],dup=seen.has(code)?"重复输入 · ":"";
+        seen.add(code);
+        const state=dup+(hits.length>1?hits.length+" 条记录":hits.length?"已查到":"未查到");
+        const base=[i+1,code,state,code.slice(14,17)];
+        if(!hits.length)rows.push([...base,...Array(9).fill("")]);
+        for(const r of hits)rows.push([...base,r.date,r.item,r.kind,r.person,r.area,r.line,clock(r.time),r.note,r.id]);
+      });
+      const head="序号 条码 状态 批次 归档日 不良项 子分类 录入人 区域 线体 扫码或录入时间 备注 轮次";
+      let page=0;
+      function draw(){
+        const start=page*100;
+        out.innerHTML='<div class="row"><b>已查到 '+found.size+' 码 · 未查到 '+(unique.length-found.size)+' 码 · 重复输入 '+(codes.length-unique.length)+' 条</b>'+
+          (canExport()?'<button id="copyBatch">复制全部结果</button>':'')+'</div>'+
+          table(head,rows.slice(start,start+100).map(row=>row.map((v,j)=>j===1&&found.has(v)?button(v,"trace",v):esc(v||"—"))))+
+          '<div class="row"><button id="batchPrev">上一页</button>第 '+(page+1)+' / '+Math.ceil(rows.length/100)+' 页 · '+rows.length+' 行<button id="batchNext">下一页</button></div>';
+        $("batchPrev").disabled=!page;$("batchNext").disabled=start+100>=rows.length;
+        $("batchPrev").onclick=()=>{page--;draw()};
+        $("batchNext").onclick=()=>{page++;draw()};
+        if(canExport())$("copyBatch").onclick=async()=>{
+          const cell=x=>String(x??"").replace(/[\t\r\n]/g," ").replace(/^(?=\s*[=+@-])/,"'");
+          try{
+            await navigator.clipboard.writeText([head.split(" "),...rows].map(row=>row.map(cell).join("\t")).join("\n"));
+            notice("已复制 "+rows.length+" 行，可粘贴到 Excel");
+          }catch{notice("复制失败，请允许浏览器访问剪贴板")}
+        };
+      }
+      draw();
+    }catch(err){if(seq===version)out.textContent="查询未完成。"+err.message}
+    finally{if(seq===version)submit.disabled=false}
+  };
+}
 async function trace(code){
   const result=await api("trace",{code});
   modal("条码追溯 · "+code, result.length?result.map(r=>card(r.date+" · "+r.item,table("扫码或录入时间 人员 区域 线体 分类 备注",[[clock(r.time),...[r.person,r.area,r.line,r.kind,r.note].map(esc)]])+
@@ -269,6 +338,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("g[
 document.addEventListener("submit",async e=>{
   e.preventDefault();const f=e.target,v=Object.fromEntries(new FormData(f));
   try{
+    if(f.id==="batch")return;
     if(f.id==="trace")return await trace(v.code.trim());
     if(f.id==="filter"){
       const p={...detailArgs,...v};if(+p.item!==+detailArgs.item)delete p.kind;

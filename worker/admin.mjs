@@ -19,7 +19,7 @@ async function adminApi(request,env,action){
   if(action==="access"&&!owner)return json({},403);
   if(action==="report"&&!writer)return json({},403);
   if(!level&&action!=="report")return json({},403);
-  if(post&&!["report","access"].includes(action))return json({},405);
+  if(post&&!["report","access","trace"].includes(action))return json({},405);
   const users=[...roles.keys()].filter(n=>n!=="宁欣");
   if(action==="access"&&!post){
     const log=await all("SELECT * FROM quality_admin_entries ORDER BY saved_at DESC LIMIT 40");
@@ -70,17 +70,24 @@ async function adminApi(request,env,action){
     return [subtypeNames[i]?.[t-1],i===14&&t===1?pointGroup(r.positions?.[key]):r.positions?.[key]].filter(Boolean).join(" · ");
   };
   if(action==="trace"){
-    const code=(q.get("code")||"").trim().toUpperCase();
-    if(!code||code.length>256)return json({},400);
-    const hits=await all("SELECT l.id,l.day_id,l.payload FROM closed_codes c JOIN closed_logs l ON l.id=c.round_id WHERE c.code=? UNION ALL SELECT l.id,NULL,l.payload FROM live_code_lookup c JOIN live_rounds l ON l.id=c.round_id WHERE c.code=?",code,code);
+    const raw=post?(await request.json().catch(()=>null))?.codes:[q.get("code")];
+    if(!Array.isArray(raw)||!raw.length||raw.length>40||raw.some(x=>typeof x!=="string"||!x.trim()||x.toUpperCase().length>256))return json({},400);
+    const codes=new Set(raw.map(x=>x.trim().toUpperCase()));
+    const list=Array.from(codes,()=>"?").join(",");
+    // 同轮多个条码只读取一次轮次，批量结果的操作记录按需展开。
+    const hits=await all(`SELECT id,day_id,payload FROM closed_logs WHERE id IN (SELECT round_id FROM closed_codes WHERE code IN (${list}))
+      UNION ALL SELECT id,NULL,payload FROM live_rounds WHERE id IN (SELECT round_id FROM live_code_lookup WHERE code IN (${list}))`,...codes,...codes);
     const result=[];
     for(const hit of hits){
       const r=JSON.parse(hit.payload);
-      const [i,c]=Object.entries(r.codes||{}).flatMap(([n,list])=>list.map(v=>[n,v])).find(([,v])=>v.toUpperCase()===code)||[];
-      if(!i)continue;
-      const edits=await all("SELECT changed_at,actor,action FROM round_changes WHERE id=? ORDER BY seq",hit.id);
-      result.push({date:days.find(d=>d.id===hit.day_id)?.date||"本期",time:r.codeTimes?.["code:"+c]||r.time,person:r.person,item:title(i),kind:subtype(r,i,c),line:line(r),area:roundOrigin(r),note:r.note,edits});
+      if(r.deleted)continue;
+      for(const [i,values] of Object.entries(r.codes||{}))for(const c of values){
+        if(typeof c!=="string"||!codes.has(c.toUpperCase()))continue;
+        const edits=post?undefined:await all("SELECT changed_at,actor,action FROM round_changes WHERE id=? ORDER BY seq",hit.id);
+        result.push({code:c.toUpperCase(),id:hit.id,date:days.find(d=>d.id===hit.day_id)?.date||"本期",time:r.codeTimes?.["code:"+c]||r.time,person:r.person,item:title(i),kind:subtype(r,i,c),line:line(r),area:roundOrigin(r),note:r.note,edits});
+      }
     }
+    result.sort((a,b)=>b.time-a.time);
     return json(result);
   }
   const reports=new Map((await all("SELECT e.* FROM quality_admin_entries e JOIN (SELECT scope_key,MAX(version_no) v FROM quality_admin_entries GROUP BY scope_key) m ON e.scope_key=m.scope_key AND e.version_no=m.v")).map(e=>[e.scope_key,adminRecord(e)]));
