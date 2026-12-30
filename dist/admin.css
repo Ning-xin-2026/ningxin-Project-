@@ -102,3 +102,16 @@ form input,form select{width:155px}
   footer,.brand small,nav button,nav button:nth-child(6),#periods button{font-size:12px}
   #compareRange input{width:100px}
 }
+
+#dateMode button{min-height:40px;flex:1}
+#dateMode .active,#goToday{color:#095cd8}
+#dayPicker{display:grid;grid-template-columns:42px minmax(0,1fr) 42px auto;align-items:center;gap:6px}
+#dayPicker>*{height:42px}
+#dayPicker input{width:100%;text-align:center;font-size:16px;padding:4px;color:#192130}
+#dayBack,#dayNext{font:24px/1 system-ui;padding:0;color:var(--blue)}
+#dayPicker button:disabled{opacity:.4}
+@media(max-width:600px){
+  #dayPicker,#dateMode{width:100%}
+  #dayPicker{grid-template-columns:38px minmax(0,1fr) 38px auto;gap:4px}
+  #dayPicker input{font-size:14px;padding:0}
+}

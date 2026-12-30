@@ -8,7 +8,7 @@ const ppm=(n,d)=>d?Math.round(n*1e6/d):null;
 const day=t=>new Date(t).toISOString().slice(0,10);
 const clock=t=>new Date(Number(t)+28800000).toISOString().slice(0,19).replace("T"," ");
 const shift=(date,n)=>day(Date.parse(date)+86400000*n);
-const today=day(Date.now()+28800000);
+const beijingToday=()=>day(Date.now()+28800000);
 const labels=["数据概览","历史归档","不良分析","线体分析","区域分析","条码追溯","报表导出","权限管理"];
 const paths=["M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z","M3 4h18v4H3z M5 8v12h14V8 M10 12h4","M4 20V9m7 11V4m7 16v-7","m2 8 10-5 10 5-10 5z M2 12l10 5 10-5M2 16l10 5 10-5","M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13 M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0","M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M7 8v8m4-8v8m3-8v8m3-8v8","M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5","M12 2 4 5v7q0 6 8 10 8-4 8-10V5z M8 11l3 3 5-6","M3 12l6 6L21 5","M12 3 2 21h20zM12 10v4m0 3v.2"];
 const icon=(i,color="currentColor")=>'<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="'+color+'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[i]+'"/></svg>';
@@ -17,7 +17,40 @@ const empty=(text="所选范围没有归档记录")=>'<div class="empty">'+esc(t
 const table=(head,rows)=>rows.length?'<div class="scroll"><table><thead><tr>'+head.split(" ").map(x=>'<th>'+esc(x)+'</th>').join("")+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(x=>'<td>'+x+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>':empty();
 const card=(title,html,extra="")=>'<article><div class="row"><h2>'+esc(title)+'</h2><div class="push">'+extra+'</div></div>'+html+'</article>';
 let me,page=0,range=0,mode=0,days=[],previous=[],items=[],ticket=0,detailTicket=0,detailArgs={},detailPage=0,timer;
-const settings=()=>({from:$("from").value,to:$("to").value,direction:$("direction").value});
+let single=true,selectedDay=beijingToday();
+function settings(){
+  const from=single?selectedDay:$("from").value,to=single?selectedDay:$("to").value;
+  if(from&&to&&from>to)throw Error("开始日期不能晚于结束日期");
+  return {from,to,direction:$("direction").value};
+}
+function showMode(one){
+  single=one;
+  for(const [id,active] of [["singleMode",one],["rangeMode",!one]]){
+    $(id).classList.toggle("active",active);
+    $(id).setAttribute("aria-pressed",String(active));
+  }
+  $("dayPicker").hidden=!one;
+  $("spanDates").hidden=$("periods").hidden=one;
+  $("beforeTo").hidden=one;
+  $("beforeFrom").value="";
+  $("compare").disabled=!one&&range===5;
+}
+function selectDay(value){
+  selectedDay=value||selectedDay;
+  $("chosenDay").value=selectedDay;
+  $("dayBack").disabled=selectedDay<="0001-01-01";
+  $("dayNext").disabled=selectedDay>="9999-12-31";
+  showMode(true);
+  return reload();
+}
+$("chosenDay").max="9999-12-31";
+$("chosenDay").min="0001-01-01";
+$("chosenDay").onchange=e=>selectDay(e.target.validity.valid?e.target.value:selectedDay);
+$("dayBack").onclick=()=>selectDay(shift(selectedDay,-1));
+$("dayNext").onclick=()=>selectDay(shift(selectedDay,1));
+$("goToday").onclick=()=>selectDay(beijingToday());
+$("singleMode").onclick=()=>selectDay(selectedDay);
+$("rangeMode").onclick=()=>{showMode(false);reload()};
 async function api(route,params={},body){
   const token=sessionStorage.getItem("quality-session-v2");
   const r=await fetch("/api/admin/"+route+"?"+new URLSearchParams(params),{cache:"no-store",method:body?"POST":"GET",
@@ -30,6 +63,8 @@ function notice(msg){
   tip.hidden=false;tip.textContent=msg;clearTimeout(timer);timer=setTimeout(()=>tip.hidden=true,3600);
 }
 function setRange(i){
+  const today=beijingToday();
+  showMode(false);
   range=i;$("beforeFrom").value="";
   if(i!==4){
     $("from").value=[shift(today,-6),shift(today,-14),shift(today,-29),today.slice(0,8)+"01","", "",today,shift(today,-1),shift(today,-((new Date(today).getUTCDay()+6)%7)),shift(shift(today.slice(0,8)+"01",-1).slice(0,8)+"01",0)][i];
@@ -125,7 +160,7 @@ function render(){
     for(const d of days)for(const [kind,n] of Object.entries(d.types[i+1]||{}))obj[kind]=(obj[kind]||0)+n;
     return Object.entries(obj).map(([k,n])=>[esc(name),esc(k),fmt(n),pct(n,sum(days,d=>d.counts[i])),button("查看条码","kind",JSON.stringify({item:i+1,kind:k}))]);
   });
-  $("content").innerHTML=(!days.length?card("当前筛选",empty("该时段暂无归档数据")+button("查看全部归档","period",5)):
+  $("content").innerHTML=(!days.length?card("当前筛选",empty("所选日期暂无归档数据，请确认是否已归档")+button("查看全部归档","period",5)):
     page===0?summary+'<div class="two">'+card("投入与不良率趋势",trend())+card("不良项目 TOP10",ranking(),extra)+'</div>'+archive(false)+reports():
     page===1?warning+archive(true)+reports():
     page===2?summary+card("不良项目分析",ranking(true))+card("子分类明细",table("不良项 子分类 件数 占父项 操作",kinds)):
@@ -152,7 +187,7 @@ async function load(){
     return;
   }
   const p=settings();
-  if(p.from&&p.to&&p.from>p.to)throw Error("开始日期不能晚于结束日期");
+  if(single)$("beforeTo").value=$("beforeFrom").value;
   if(!p.from||!p.to)$("compare").checked=false;
   const compare=$("compare").checked&&[0,2].includes(page);
   $("compareRange").hidden=!compare;
@@ -205,8 +240,10 @@ function edit(id){
 }
 async function download(args={}){
   notice("正在生成 Excel…");
-  const blob=await api("excel",{...settings(),...args});
-  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="G11-品质归档-"+today+".xlsx";a.click();
+  const params={...settings(),...args};
+  const label=params.from===params.to?params.from||"全部":(params.from||"起始")+"至"+(params.to||"最新");
+  const blob=await api("excel",params);
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="G11-品质归档-"+label+".xlsx";a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   notice("已生成报表");
 }
@@ -246,12 +283,12 @@ document.addEventListener("submit",async e=>{
   }catch(e){notice(e.message)}
 });
 $("close").onclick=()=>$("modal").close();
-$("refresh").onclick=()=>location.reload();
+$("refresh").onclick=()=>reload();
 $("export").onclick=()=>download().catch(e=>notice(e.message));
 for(const k of ["from","to","direction","compare","beforeFrom","beforeTo"])$(k).onchange=()=>{if(k==="from"||k==="to")setRange(4);reload()};
 window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
 api("me").then(r=>{
   if(!r.level)throw Error("此账号尚未获得后台访问权限，请联系宁欣。");
   me=r;$("user").innerHTML='<strong>'+esc(me.name)+'</strong> · '+({owner:"管理员",read:"只读",export:"查看及导出"})[me.level];
-  $("filters").hidden=false;setRange(0);return reload();
+  $("filters").hidden=false;setRange(0);return selectDay(beijingToday());
 }).catch(e=>{$("content").innerHTML=card("品质管理中心",esc(e.message)+' <a href="/">返回工作台</a>')});
