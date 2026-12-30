@@ -70,7 +70,7 @@
       #historyBody pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:14px;padding:10px;background:#e6eef7;border-radius:10px;max-height:26vh;overflow:auto}
       #historyBody button.restoreAction{background:#8c301f}
     </style>
-  <link rel="stylesheet" href="aurora.css?v=wc1220" />
+  <link rel="stylesheet" href="aurora.css?v=ppm1230" />
     <style>
     #positionTools:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
     #positionTools span{grid-column:1/-1}
@@ -114,8 +114,9 @@
 <!-- updates-start -->
     <nav id="releaseNav" aria-label="更新记录">
       <details>
-        <summary><b>更新记录</b><time datetime="2026-12-30">12.30</time><span>管理中心支持批量条码追溯</span></summary>
+        <summary><b>更新记录</b><time datetime="2026-12-30">12.30</time><span>工作总览新增目标 PPM 试算</span></summary>
         <ol>
+          <li><time datetime="2026-12-30">12.30</time><div><strong>目标 PPM 试算</strong><p>工作总览自动带入本期不良数，填写目标 PPM 即可查看最低总投入和所需良品翻包数。手动试算不会修改报表。</p></div></li>
           <li><time datetime="2026-12-30">12.30</time><div><strong>批量条码追溯</strong><p>在管理中心粘贴 Excel 条码，按原顺序查看本期及归档记录。重复输入、未查到和多次命中分别标注，可点击条码查看轮次操作记录。</p></div></li>
           <li><time datetime="2026-12-30">12.30</time><div><strong>管理中心支持单日查询</strong><p>默认查看北京时间今天的归档，可前后切换日期或选择区间。Excel 按所选日期与出货方向导出。</p></div></li>
           <li><time datetime="2026-12-30">12.30</time><div><strong>简化线体展示与点状录入</strong><p>移除主页线体对比表和本轮线体选项，历史线体数据保留。点击蓝膜展开点状栏，切换至壳体自动收起，已填数量保留。</p></div></li>
@@ -209,6 +210,16 @@
           </div>
           <div class="drawing" aria-hidden="true"><i></i><i></i><i></i></div>
         </div>
+        <section id="ppmPlan" class="panel" aria-labelledby="ppmTitle">
+          <div class="ppmHead"><h2 id="ppmTitle">目标 PPM 试算</h2><button type="button" id="ppmReset">使用本期不良数</button></div>
+          <div class="ppmGrid">
+            <label>不良数（件）<input id="ppmCount" type="text" inputmode="numeric" autocomplete="off" placeholder="输入件数"></label>
+            <label>目标 PPM<input id="ppmLimit" type="text" inputmode="numeric" autocomplete="off" value="6000"></label>
+            <div>最低总投入（件）<strong id="ppmInput">—</strong></div>
+            <div>所需良品翻包（件）<strong id="ppmGood">—</strong></div>
+          </div>
+          <small id="ppmHint" role="status">正在读取本期不良数…</small>
+        </section>
         <nav class="actions" aria-label="工作入口">
           <a href="#board"
             ><b class="symbol bars" aria-hidden="true">▥</b>
@@ -454,7 +465,7 @@
     <script src="js/router.js?v=admin1"></script>
     <script src="js/records.js?v=clean1230"></script>
     <script src="js/end-day.js?v=admin1"></script>
-    <script src="aurora.js?v=admin1"></script>
+    <script src="aurora.js?v=ppm1230"></script>
     <script src="js/main.js?v=draft-lease"></script>
     <script defer src="js/updates.js?v=visible2"></script><!-- pet-start -->
     <link rel="stylesheet" href="pet/workbench.css?v=fish3" />

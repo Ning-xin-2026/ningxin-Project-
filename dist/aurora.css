@@ -173,3 +173,13 @@ body:has(#home[hidden]) #releaseNav{display:none}
 .wcPanel .detailTable tr>:first-child{min-width:58px;z-index:1}
 @media(max-width:850px){.wcFields{grid-template-columns:repeat(2,minmax(0,1fr))}.wcFields label:first-child{grid-column:1/-1}}
 @media(max-width:520px){.wcPanel{padding:12px;gap:10px}.wcPanel .wcHead{gap:5px}.wcPanel .wcHead button{padding:7px;font-size:13px}.wcHead h2{font-size:17px}.wcPanel .wcHead .wcPrimary{order:1}.wcPanel .wcHead button:not(.wcPrimary){order:2}}
+#ppmPlan{margin:16px 0;padding:18px 20px;color:#e8f7ff;background:linear-gradient(115deg,#102e45ed,#093747e6)}
+#ppmPlan .ppmHead{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;min-height:36px;margin-bottom:10px}
+#ppmPlan h2{margin:0;font-size:18px;color:white}
+#ppmPlan button{padding:6px 10px;min-height:36px;font-size:13px;color:#b8fff6;background:#103747;border:1px solid #9ed9df66}
+#ppmPlan .ppmGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;font-size:14px}
+#ppmPlan label,#ppmPlan .ppmGrid>div{display:block;color:#d4ecf6;font-size:14px;min-width:0}
+#ppmPlan input{margin:6px 0 0;width:100%;min-width:0;height:44px;font-size:17px;padding:8px 12px;color:white;background:#041f30;border:1px solid #7299ac;border-radius:12px}
+#ppmPlan strong{display:block;margin-top:6px;color:#9effee;font-size:clamp(21px,2vw,28px);font-variant-numeric:tabular-nums;line-height:1.6;overflow-wrap:anywhere}
+#ppmPlan small{display:block;margin-top:12px;color:#c6dfe9;line-height:1.55;font-size:13px}
+@media(max-width:900px){#ppmPlan{padding:14px}#ppmPlan .ppmGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#ppmPlan h2{font-size:16px}}

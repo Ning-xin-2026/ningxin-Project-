@@ -28,12 +28,39 @@ window.auroraEnter=path=>{
   archive=path==='end';
   location.hash=archive?'modules':path;
 };
+// 仅在页面试算。按未四舍五入的不良率判断，最低投入向上取整。
+const countField=el('ppmCount'),limitField=el('ppmLimit');
+let periodTotal=null,manual=false;
+function showPlan(){
+  el('ppmReset').hidden=!manual;
+  if(!manual)countField.value=periodTotal??'';
+  const count=countField.value.trim(),limit=limitField.value.trim();
+  let hint='',input=null,good=null;
+  if(!manual&&periodTotal===null)hint='本期数据暂不可用，可手动输入不良数试算。';
+  else if(!/^\d+$/.test(count)||!Number.isSafeInteger(Number(count)))hint='请输入非负整数件数。';
+  else if(!/^\d+$/.test(limit)||+limit<1||+limit>1000000)hint='目标 PPM 请输入 1 至 1,000,000 之间的整数。';
+  else if(+count===0)hint='不良为 0 件时，任意正投入的不良率均为 0 PPM。';
+  else{
+    const n=BigInt(count),p=BigInt(limit);
+    input=(n*1000000n+p-1n)/p;
+    good=input-n;
+    hint=(manual?'手动试算':'本期实时')+' · 不良数不变时，达到目标所需的总量。仅供参考，不写入报表。';
+  }
+  el('ppmInput').textContent=input?.toLocaleString('en-US')??'—';
+  el('ppmGood').textContent=good?.toLocaleString('en-US')??'—';
+  el('ppmHint').textContent=hint;
+}
+countField.oninput=()=>{manual=true;showPlan()};
+limitField.oninput=showPlan;
+el('ppmReset').onclick=()=>{manual=false;showPlan()};
 function update(rows){
+  periodTotal=null;
   stats=[];
   metrics.replaceChildren();
   if(rows){
     const current=rows.filter(r=>!r.deleted&&!r.archived);
     const {total}=boardStats(current.map(record=>({record})));
+    periodTotal=total;
     const over=overkillTotals(current);
     stats=[['本期不良',total+' 件'],['已录轮次',current.length+' 轮'],['已填过杀',(over.film+over.shell)+' 件']];
     for(const [name,value] of stats){
@@ -41,6 +68,7 @@ function update(rows){
       box.textContent=name;strong.textContent=value;box.append(strong);metrics.append(box);
     }
   }else metrics.textContent='本期数据暂不可用';
+  showPlan();
   frame.contentWindow?.updateMetrics?.();
 }
 window.auroraUpdate=update;
@@ -51,7 +79,7 @@ const skip=el('iceSkip');
 frame.onload=()=>{if(frame.contentWindow?.resumeWorld)skip.hidden=true};
 window.auroraRoute=(page,hash)=>{
   if(owner!==username){
-    owner=username;archive=false;frame.removeAttribute('src');update(null);
+    manual=false;limitField.value="6000";owner=username;archive=false;frame.removeAttribute('src');update(null);
   }
   const ice=page==='home'&&canWrite()&&(!hash||hash==='home');
   document.body.classList.toggle('inLogin',!username);
