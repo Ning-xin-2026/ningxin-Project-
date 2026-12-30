@@ -7,6 +7,7 @@ el("endDay").onclick=async()=>{
   button.disabled=true;
   try{
     notice.textContent="正在核对共享记录…";
+    if(window.flushQualityReports&&!await window.flushQualityReports())throw Error("报表未保存，请核对报表后再归档。");
     const response=await fetch("/api/end-day",{headers,cache:"no-store"});
     if(!response.ok)throw Error("读取失败，请检查登录状态或网络");
     const preview=await response.json();

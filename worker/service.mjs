@@ -33,6 +33,7 @@ async function auth(request,env,path) {
 }
 export default {async fetch(request,env){
   const path=new URL(request.url).pathname;
+  if(path.startsWith("/api/admin/") && typeof adminApi==="function")return adminApi(request,env,path.slice(11));
   if(path==="/api/batch-journal")return batchJournal(request,env);
   if(path==="/api/fish-chat")return fishChat(request,env);
   const sessionToken=request.headers.get("Authorization");

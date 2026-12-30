@@ -9,10 +9,10 @@ import {promisify} from "node:util";
 import {scrypt,timingSafeEqual,randomBytes,randomUUID} from "node:crypto";
 const root=fileURLToPath(new URL("../",import.meta.url));
 const read=file=>fs.readFileSync(path.join(root,file),"utf8");
-const source=["dist/js/catalog-seed.js","worker/catalog.mjs","worker/excel.mjs","worker/archive.mjs","worker/rounds.mjs","worker/service.mjs"].map(read).join("\n");
+const source=["dist/js/catalog-seed.js","worker/catalog.mjs","worker/excel.mjs","worker/archive.mjs","worker/rounds.mjs","worker/service.mjs","worker/admin.mjs"].map(read).join("\n");
 const app=(await import("data:text/javascript;base64,"+Buffer.from("const assets={};\n"+source).toString("base64"))).default;
 // 同一进程中同步比较版本并原子替换一个 JSON 文件，重启后仍能读取测试轮次。
-const dir="/var/lib/quality-trial";fs.mkdirSync(dir,{recursive:true});
+const dir=process.env.QUALITY_TEST_DIR||"/var/lib/quality-trial";fs.mkdirSync(dir,{recursive:true});
 const file=path.join(dir,"store.json");
 let objects=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,"utf8")):{};
 const bucket={
@@ -38,6 +38,7 @@ if(!sqlite.prepare("SELECT 1 FROM sqlite_master WHERE name='live_rounds'").get()
 }
 // 已上线的数据库已有查重索引。新装或旧版升级时仅补齐缺失的结构。
 sqlite.exec("PRAGMA busy_timeout=5000");
+sqlite.exec(read("scripts/admin.sql"));
 for(const [object,file] of [["live_code_lookup","0002_barcode_lookup"],["quality_capture_round","0003_round_history"]]){
   if(sqlite.prepare("SELECT 1 FROM sqlite_master WHERE name=?").get(object))continue;
   sqlite.exec("BEGIN IMMEDIATE");
@@ -86,6 +87,7 @@ const server=http.createServer(async(req,res)=>{
     const origin=process.env.QUALITY_TRIAL_ORIGIN,url=new URL(req.url,origin);
     if(req.headers.host!==url.host || (req.headers.origin && req.headers.origin!==origin)){res.writeHead(403).end();return;}
     if(!url.pathname.startsWith("/api/")){
+      if(/^\/admin\/?$/.test(url.pathname))url.pathname="/admin.html";
       const base=path.join(root,"dist"),filename=path.resolve(base,"."+decodeURIComponent(url.pathname==="/"?"/index.html":url.pathname));
       if(!filename.startsWith(base+path.sep)||!fs.statSync(filename,{throwIfNoEntry:false})?.isFile()){res.writeHead(404).end();return;}
       res.setHeader("Content-Type",mime[filename.split(".").pop()]||"application/octet-stream");fs.createReadStream(filename).pipe(res);return;

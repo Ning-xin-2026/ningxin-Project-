@@ -83,6 +83,62 @@ function wecomRow({total,counts,lots,over},direction,good,miss,start,pack){
 // 同页共享表单。归档批次、登录账号与本期各自独立，切换标签不丢输入。
 const reportDrafts=new Map();
 let activeOwner="",closedKey=null,boardReport,fishReport,synced=false;
+// 每个归档批次一份共享表单，单独补报的漏杀草稿仍在本机隔离。
+const savedFields=["direction","good","miss","start","pack"];
+async function reportRequest(id,body,token){
+  const res=await fetch("/api/admin/report?id="+encodeURIComponent(id),{
+    method:body?"POST":"GET",cache:"no-store",keepalive:!!body,
+    headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+    body:body?JSON.stringify(body):undefined});
+  if(!res.ok)throw Error(res.status===409?"本期或报表已变化，请刷新核对后重填":res.status===400?"请检查数量和速率格式":"报表未同步，请检查网络后重试");
+  return res.json();
+}
+function attachReport(d,id){
+  if(typeof document==="undefined"||!canWrite()||id.startsWith("miss:"))return;
+  const token=sessionStorage.getItem(tokenKey);
+  if(!token)return;
+  d.status="读取报表中…";
+  d.ready=reportRequest(id,null,token).then(data=>{
+    if(reportDrafts.get(id)!==d)return;
+    d.slot=data.slot;d.version=data.version;
+    for(const k of savedFields)if(!d.dirty?.has(k)&&data.values[k]!=null)d[k]=data.values[k];
+    d.status=data.version?"已同步 · "+data.by:"填写后自动保存";
+    boardReport?.restore();fishReport?.restore?.();
+  }).catch(e=>{d.status=e.message}).finally(()=>showSync(d));
+}
+function showSync(d){
+  for(const el of document.querySelectorAll("[data-report-sync]"))if(el.report===d)el.textContent=d.status||"";
+}
+function queueReport(d,key){
+  if(!d.ready)return;
+  (d.dirty??=new Set()).add(key);
+  d.status="正在保存…";showSync(d);
+  clearTimeout(d.timer);
+  d.timer=setTimeout(()=>saveReport(d),450);
+}
+async function saveReport(d){
+  clearTimeout(d.timer);
+  if(!d.dirty?.size)return true;
+  if(d.saving){await d.saving;return d.failed?false:saveReport(d)}
+  const token=sessionStorage.getItem(tokenKey);
+  d.saving=(async()=>{
+    await d.ready;
+    const pair=[...reportDrafts].find(([,x])=>x===d);
+    if(!pair||d.version==null||!token||sessionStorage.getItem(tokenKey)!==token)return false;
+    const values=Object.fromEntries(savedFields.map(k=>[k,d[k]]));
+    try{
+      const result=await reportRequest(pair[0],{slot:d.slot,version:d.version,values},token);
+      d.version=result.version;
+      for(const k of d.dirty)if(d[k]===values[k])d.dirty.delete(k);
+      d.status=d.dirty.size?"正在保存…":"已保存到数据库";
+      return true;
+    }catch(e){d.status=e.message;return false}
+  })();
+  const ok=await d.saving;d.saving=null;d.failed=!ok;showSync(d);
+  return ok;
+}
+window.flushQualityReports=async()=> (await Promise.all([...reportDrafts.values()].map(saveReport))).every(Boolean);
+window.addEventListener?.("pagehide",()=>window.flushQualityReports());
 function reportDraft(id=""){
   if(activeOwner!==username){
     boardReport=null;fishReport=null;
@@ -91,6 +147,7 @@ function reportDraft(id=""){
   if(!reportDrafts.has(id)){
     const now=reportShift(Date.now());
     reportDrafts.set(id,{direction:"BBA",good:"",miss:"",start:"",pack:"",shiftKey:now.date+now.shift});
+    attachReport(reportDrafts.get(id),id);
   }
   return reportDrafts.get(id);
 }
@@ -131,20 +188,22 @@ function wecomPanel(){
   });
   scroll.append(table);
   const manual=make("textarea");manual.hidden=true;manual.readOnly=true;manual.setAttribute("aria-label","手动复制报表");
-  card.append(head,period,fields,note,scroll,status,manual);
+  const syncInfo=make("small");syncInfo.dataset.reportSync="";
+  card.append(head,period,fields,syncInfo,note,scroll,status,manual);
   const valid=()=>username===owner&&canWrite()&&card.isConnected;
   for(const [key,title] of Object.entries({direction:"出货方向",good:"良品翻包数",miss:"漏杀数",start:"开班速率",pack:"装箱速率"})){
     const label=make("label",title),input=make(key==="direction"?"select":"input");
     if(key==="direction")for(const v of ["BBA","欧洲"])input.add(new Option(v,v));
     else{input.inputMode=["pack","start"].includes(key)?"decimal":"numeric";input.placeholder="请填写"}
     inputs[key]=input;label.append(input);fields.append(label);
-    input.oninput=()=>{reportDraft(id)[key]=input.value;render()};
+    input.oninput=()=>{reportDraft(id)[key]=input.value;queueReport(reportDraft(id),key);render()};
   }
   function restore(){
     for(const [key,input] of Object.entries(inputs))input.value=reportDraft(id)[key];
     render();
   }
   function render(){
+    syncInfo.report=reportDraft(id);syncInfo.textContent=syncInfo.report.status||"";
     const stats=id?history:current;
     const ok=!!stats&&(id?true:ready);
     const {direction,good,miss,start,pack}=reportDraft(id);
@@ -306,11 +365,12 @@ window.openShipment=function(host){
   };
   miss.inputMode="numeric";
   miss.placeholder="请输入漏杀数量，没有填 0";
-  miss.oninput=()=>{selectedDraft().miss=miss.value;render()};
+  miss.oninput=()=>{selectedDraft().miss=miss.value;queueReport(selectedDraft(),"miss");render()};
   dayLabel.append(date);missLabel.append(miss);
   tabs.classList.add("shipmentTabs");
   tabs.append(ranking,overkill,missed,wecom);
-  panel.append(tabs,line,dayLabel,label,missLabel,preview,copy,wc.card);
+  const syncInfo=node("small");syncInfo.dataset.reportSync="";
+  panel.append(tabs,line,dayLabel,label,missLabel,syncInfo,preview,copy,wc.card);
   let showOverkill=false,isWecom=false,isMiss=false;
   function switchTab(type){
     isWecom=type===2;showOverkill=type===1;isMiss=type===3;
@@ -322,12 +382,13 @@ window.openShipment=function(host){
   wecom.onclick=()=>switchTab(2);
   ranking.onclick=()=>switchTab(0);
   overkill.onclick=()=>switchTab(1);
-  good.oninput=()=>{selectedDraft().good=good.value;render()};
-  destination.onchange=()=>{selectedDraft().direction=destination.value;render()};
+  good.oninput=()=>{selectedDraft().good=good.value;queueReport(selectedDraft(),"good");render()};
+  destination.onchange=()=>{selectedDraft().direction=destination.value;queueReport(selectedDraft(),"direction");render()};
   host.replaceChildren(panel);
   let stats;
   const valid=()=>owner===username&&host.contains(panel)&&panel.isConnected;
   function render(){
+    syncInfo.report=selectedDraft();syncInfo.hidden=isWecom;syncInfo.textContent=syncInfo.report.status||"";
     dayLabel.hidden=missLabel.hidden=!isMiss;
     missed.setAttribute("aria-pressed",String(isMiss));
     copy.textContent=isMiss?"复制漏杀报表":showOverkill?"复制过杀报表":"复制报表";
@@ -365,6 +426,7 @@ window.openShipment=function(host){
     if(!rows)note.textContent="同步失败，请刷新重试。";
     render();
   };
+  fishReport.restore=()=>{if(valid()){restoreFields();wc.restore();render()}};
   refresh.onclick=async()=>{
     refresh.disabled=true;
     try{await refreshShared()}finally{refresh.disabled=false}

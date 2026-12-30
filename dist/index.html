@@ -112,8 +112,9 @@
 <!-- updates-start -->
     <nav id="releaseNav" aria-label="更新记录">
       <details>
-        <summary><b>更新记录</b><time datetime="2026-12-30">12.30</time><span>点状破损改为三类</span></summary>
+        <summary><b>更新记录</b><time datetime="2026-12-30">12.30</time><span>品质管理中心与报表自动保存</span></summary>
         <ol>
+          <li><time datetime="2026-12-30">12.30</time><div><strong>品质管理中心上线</strong><p>本期良品翻包、出货方向、漏杀与速率自动保存。获得授权后可查看归档趋势、追溯条码。</p></div></li>
           <li><time datetime="2026-12-30">12.30</time><div><strong>14.1 点状分类调整</strong><p>扫码时可选单点、密集、线状。汇总和分类复制将原密集（小）、密集（大）合并为密集，线条计入线状。历史记录保留原值。</p></div></li>
           <li><time datetime="2026-12-26">12.26</time><div><strong>14.1 点状破损分类</strong><p>扫码前选单点、线条、密集或深度，再次点选可取消。汇总盘、线体对比及条码表同步显示。12 月 26 日上午的上、中、下依次转为单点、线条、密集，往期位置保留。</p></div></li>
           <li><time datetime="2026-12-24">12.24</time><div><strong>圆环图开关</strong><p>在不良项与图表管理中，点按 ON / OFF 即可切换圆环图的显示状态。</p></div></li>
@@ -216,6 +217,7 @@
             <h2 id="recordLinkTitle">修改不良</h2>
             <p id="recordHint">查找并修改已保存的记录</p></a
           >
+          <a id="qualityAdmin" href="/admin" hidden><b class="symbol" aria-hidden="true">▤</b><h2>品质管理中心</h2><p>归档分析、条码追溯与报表导出</p></a>
           <a id="manageCatalog" href="#catalog" hidden><b class="symbol" aria-hidden="true">☷</b><h2>不良项与图表管理</h2><p>管理不良项和汇总盘圆环</p></a>
           <a id="viewShellAudit" href="#shell-audit" hidden><b class="symbol" aria-hidden="true">✓</b><h2>条码核查</h2><p>复扫蓝膜和壳体条码，查重复和漏扫</p></a>
           <a id="viewTables" href="#tables" hidden><b class="symbol" aria-hidden="true">▦</b><h2>数据表查看</h2><p>查看轮次日志和产品条码</p></a>
@@ -445,9 +447,9 @@
     <script src="js/tables.js?v=point1230b"></script>
     <script src="js/catalog.js?v=switch1224"></script>
     <script src="js/shell-audit.js?v=full-audit-1"></script>
-    <script src="js/router.js?v=point1230b"></script>
+    <script src="js/router.js?v=admin1"></script>
     <script src="js/records.js?v=origin1224"></script>
-    <script src="js/end-day.js"></script>
+    <script src="js/end-day.js?v=admin1"></script>
     <script src="aurora.js?v=2"></script>
     <script src="js/main.js?v=draft-lease"></script>
     <script defer src="js/updates.js?v=visible2"></script><!-- pet-start -->
@@ -458,7 +460,7 @@
     <link rel="stylesheet" href="pet/inspection.css?v=miss1220" />
     <script defer src="pet/inspection.js?v=1"></script>
     <script defer src="pet/previous.js?v=5"></script>
-    <script defer src="pet/top5.js?v=miss1220"></script>
+    <script defer src="pet/top5.js?v=admin1"></script>
     <script defer src="pet/workbench.js?v=top5"></script>
     <link rel="stylesheet" href="pet/chat.css?v=chat2" /><script defer src="pet/chat.js?v=point1230b"></script><!-- pet-end -->
   </body>
