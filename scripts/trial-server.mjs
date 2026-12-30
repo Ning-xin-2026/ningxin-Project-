@@ -86,6 +86,13 @@ const server=http.createServer(async(req,res)=>{
   try{
     const origin=process.env.QUALITY_TRIAL_ORIGIN,url=new URL(req.url,origin);
     if(req.headers.host!==url.host || (req.headers.origin && req.headers.origin!==origin)){res.writeHead(403).end();return;}
+    if(fs.existsSync(path.join(root,"ops/maintenance.on"))){
+      const api=url.pathname.startsWith("/api/");
+      const body=api?JSON.stringify({error:"系统维护中，请保留现场记录"}):fs.readFileSync(path.join(root,"ops/maintenance.html"));
+      res.writeHead(503,{"Cache-Control":"no-store","Retry-After":"300","Content-Type":(api?"application/json":"text/html")+"; charset=utf-8"});
+      res.end(body);
+      return;
+    }
     if(!url.pathname.startsWith("/api/")){
       if(/^\/admin\/?$/.test(url.pathname))url.pathname="/admin.html";
       const base=path.join(root,"dist"),filename=path.resolve(base,"."+decodeURIComponent(url.pathname==="/"?"/index.html":url.pathname));
