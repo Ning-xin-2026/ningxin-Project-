@@ -274,10 +274,10 @@ function lineComparison(rows){
   }
   metric("全部破损",lines.map(line=>line.total));
   metric("点状破损",lines.map(line=>line.points));
-  for(const name of [...pointKinds,...legacyPositions]){
+  for(const name of [...pointKinds,...priorKinds,...legacyPositions]){
     const values=lines.map(line=>line.positions[filmPositions.indexOf(name)]||0);
     const old=legacyPositions.includes(name);
-    if(!old||values.some(Boolean))metric((old?"旧位置 · ":"点状 · ")+name,values,true);
+    if(pointKinds.includes(name)||values.some(Boolean))metric((old?"旧位置 · ":priorKinds.includes(name)?"旧分类 · ":"点状 · ")+name,values,true);
   }
   const missing=lines.map(line=>line.points-sum(line.positions));
   if(missing.some(n=>n>0))metric("点状 · 未分类",missing,true);
@@ -509,7 +509,7 @@ function ringSpecs(reportRows,total,top){
     const film=filmStats(reportRows);
     specs.push(
       spec("绝缘膜破损 · 形态占比","按全部绝缘膜破损件数计算。","破损总数（pcs）",film.forms,film.total,"ringFilmShape"),
-      spec("绝缘膜破损 · 点状分类分布","单点、线条、密集、深度按全部点状破损计算占比。","点状总数（pcs）",film.positions,film.points,"ringFilmPosition")
+      spec("绝缘膜破损 · 点状分类分布","单点、线条、密集（小）、密集（大）按全部点状破损计算占比。","点状总数（pcs）",film.positions,film.points,"ringFilmPosition")
     );
     // 普通账号按整轮标记筛选，汇总账号只接收点状数量与分类合计。
     const line=filmStats(reportRows.flatMap(row=>{

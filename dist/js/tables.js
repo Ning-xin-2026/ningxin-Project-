@@ -25,7 +25,7 @@ function renderSheet(){
       const codes=values.map(value=>{
         const subtype=subtypes.find(title=>title && value.endsWith("（"+title+"）"));
         if(subtype)return value.slice(0,-subtype.length-2);
-        return itemId===14?value.replace(/（[^（）]*）$/ ,""):value;
+        return itemId===14?value.replace(/（(?:[^（）]|（[小大]）)*）$/u,""):value;
       });
       const copy=boardNode("button","复制整列");
       copy.type="button";
@@ -76,11 +76,11 @@ function renderSheet(){
       }
       if (/^14\./.test(label)) {
         const matches = rows.slice(1).map(row => typeof row[column] === "string"
-          ? row[column].match(/^(.+)（点状 ([^（） ]+)）$/u)
+          ? row[column].match(/^(.+)（点状 ([^（） ]+(?:（[小大]）)?)）$/u)
           : null).filter(Boolean);
-        for (const position of [...pointKinds,...legacyPositions.filter(name=>matches.some(m=>m[2]===name))]) {
+        for (const position of [...pointKinds,...[...priorKinds,...legacyPositions].filter(name=>matches.some(m=>m[2]===name))]) {
           const positionCodes = matches.filter(match => match[2] === position).map(match => match[1]);
-          const caption = "复制" + (pointKinds.includes(position)?"":"旧位置 · ") + position;
+          const caption = "复制" + (pointKinds.includes(position)?"":priorKinds.includes(position)?"旧分类 · ":"旧位置 · ") + position;
           const button = boardNode("button", caption);
           button.type = "button";
           button.disabled = !positionCodes.length;

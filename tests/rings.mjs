@@ -95,7 +95,7 @@ test("线体对比区分全部破损、点状、未分类与无归属轮次",()=
  const stats=Function("sum",seed.slice(seed.indexOf("const subtypeNames="))+read("dist/js/dashboard.js")+"\nreturn lineBreakdown")(ns=>ns.reduce((a,b)=>a+b,0));
  const make=(n,flag,pos)=>({record:{counts:[...Array(13).fill(0),n],blackBoxLine:flag,codes:{14:["x","y"]},damageTypes:{"code:x":1,"code:y":2},positions:{"code:x":pos}}});
  const lines=stats([make(4,true,"上"),make(2,false,"下"),make(3,undefined)]);
- assert.deepEqual(lines.map(x=>[x.total,x.points,...x.positions]),[[4,1,1,0,0,0,0,0,0],[2,1,0,0,1,0,0,0,0],[3,1,0,0,0,0,0,0,0]]);
+ assert.deepEqual(lines.map(x=>[x.total,x.points,...x.positions]),[[4,1,1,0,0,0,0,0,0,0,0],[2,1,0,0,1,0,0,0,0,0,0],[3,1,0,0,0,0,0,0,0,0,0]]);
  assert.deepEqual(stats([{record:{filmTotals:{lines}}}]),lines);
  assert.deepEqual(stats([]).map(x=>x.total),[0,0,0]);
 });
@@ -104,7 +104,7 @@ test("14.1 四类与未分类分母一致，14.2 不混入线条，导出保留�
  const api=Function(seed+read("worker/excel.mjs")+read("worker/rounds.mjs")+"\nreturn {validRound,seedItems,workbookSheets}")();
  const counts=api.seedItems.map(()=>0); counts[13]=6;
  const record={counts,codes:{14:["a","b","c","d","e","f"]},positions:{},damageTypes:{},blackBoxLine:true,time:1};
- const kinds=["单点","线条","密集","深度"];
+ const kinds=["单点","线条","密集（小）","密集（大）"];
  record.codes[14].forEach((code,i)=>{
    record.damageTypes["code:"+code]=i===5?2:1;
    if(i<4)record.positions["code:"+code]=kinds[i];

@@ -50,7 +50,7 @@ function validRound(r,catalog,previous){
   // 父项决定可用的细类，重扫改判后仍只保存一个产品码。
   const filmKeys=new Set((r.codes?.[14]||[]).map(code=>"code:"+code));
   if(Object.entries(r.positions||{}).some(([key,pos])=>!filmKeys.has(key)||!filmPositions.includes(pos)||
-    (pointKinds.includes(pos)&&r.damageTypes?.[key]!==1)))return false;
+    (!legacyPositions.includes(pos)&&r.damageTypes?.[key]!==1)))return false;
   const typeLimits=new Map();
   for(const [id,labels] of Object.entries(subtypeNames)){
     for(const code of r.codes?.[id]||[])typeLimits.set("code:"+code,labels.length);

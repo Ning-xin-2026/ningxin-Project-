@@ -232,15 +232,17 @@ const shellSubtypeTitles={
 // 条码用于去重，分类和位置只在展示条码时拼接。
 // 汇总接口保留旧位置的前三个下标，历史记录不推断为新分类。
 const legacyPositions=["上","中","下"];
-const pointKinds=["单点","线条","密集","深度"];
-const filmPositions=[...legacyPositions,...pointKinds];
+const pointKinds=["单点","线条","密集（小）","密集（大）"];
+const priorKinds=["密集","深度"];
+// 保留旧汇总数组的索引，新增两档追加在末尾。
+const filmPositions=[...legacyPositions,"单点","线条",...priorKinds,...pointKinds.slice(2)];
 // 更新前扫入但尚未保存的草稿也按扫码时刻转换，下午不再猜测旧位置。
 function convertMorningDraft(r){
   if(!Array.isArray(r?.codes?.[14]))return;
   const start=Date.parse("2026-12-26T00:00:00+08:00");
   for(const code of r.codes[14]){
     const key="code:"+code,at=r.codeTimes?.[key],i=legacyPositions.indexOf(r.positions?.[key]);
-    if(r.damageTypes?.[key]===1&&i>=0&&at>=start&&at<start+43200000)r.positions[key]=pointKinds[i];
+    if(r.damageTypes?.[key]===1&&i>=0&&at>=start&&at<start+43200000)r.positions[key]=["单点","线条","密集"][i];
   }
 }
 function filmCodeText(round,code){
