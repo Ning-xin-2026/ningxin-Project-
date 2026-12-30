@@ -114,8 +114,9 @@
 <!-- updates-start -->
     <nav id="releaseNav" aria-label="更新记录">
       <details>
-        <summary><b>更新记录</b><time datetime="2026-12-30">12.30</time><span>点状过杀分区统计与手机端优化</span></summary>
+        <summary><b>更新记录</b><time datetime="2026-12-30">12.30</time><span>简化本轮核对与数据汇总</span></summary>
         <ol>
+          <li><time datetime="2026-12-30">12.30</time><div><strong>简化线体展示与点状录入</strong><p>移除主页线体对比表和本轮线体选项，历史线体数据保留。点击蓝膜展开点状栏，切换至壳体自动收起，已填数量保留。</p></div></li>
           <li><time datetime="2026-12-30">12.30</time><div><strong>点状过杀分区统计</strong><p>点击蓝膜过杀可填写其中的点状过杀数，汇总盘按翻包、中心库展示。管理中心手机导航和日期选择改为分行排列。</p></div></li>
           <li><time datetime="2026-12-30">12.30</time><div><strong>品质管理中心上线</strong><p>本期良品翻包、出货方向、漏杀与速率自动保存。获得授权后可查看归档趋势、追溯条码。</p></div></li>
           <li><time datetime="2026-12-30">12.30</time><div><strong>14.1 点状分类调整</strong><p>扫码时可选单点、密集、线状。汇总和分类复制将原密集（小）、密集（大）合并为密集，线条计入线状。历史记录保留原值。</p></div></li>
@@ -314,9 +315,6 @@
           <label class="lineChoice"><input type="radio" id="repackArea" name="originArea" form="roundConfirm" value="翻包" required>翻包</label>
           <label class="lineChoice"><input type="radio" id="warehouseArea" name="originArea" form="roundConfirm" value="中心库" required>中心库</label>
         </fieldset>
-        <label class="lineChoice"><input type="checkbox" id="blackBoxLine" form="roundConfirm">黑色不良品箱所属线体</label>
-        <label class="lineChoice"><input type="checkbox" id="normalLine" form="roundConfirm">正常线体</label>
-        <small style="display:block;margin-bottom:10px">线体选填，整轮可选一项。不选计入未分类。</small>
         <label for="roundNote">本轮备注（选填）</label>
         <textarea id="roundNote" rows="2" maxlength="500" placeholder="例如：条码被蓝膜覆盖，2 件按未知补录"></textarea>
         <form id="roundConfirm" method="dialog"><button value="cancel" formnovalidate autofocus>返回修改</button><button value="save">确认保存</button></form>
@@ -444,7 +442,7 @@
     <script src="js/state.js?v=spot1230"></script>
     <script src="js/entry.js?v=pole-grade-1"></script>
     <script src="js/shared.js?v=spot1230"></script>
-    <script src="js/dashboard.js?v=spot1230"></script>
+    <script src="js/dashboard.js?v=clean1230"></script>
     <script src="js/navigation.js?v=draft-lease"></script>
     <script src="js/damage.js?v=point1230b"></script>
     <script src="js/scanner.js?v=blue1220"></script>
@@ -452,7 +450,7 @@
     <script src="js/catalog.js?v=switch1224"></script>
     <script src="js/shell-audit.js?v=full-audit-1"></script>
     <script src="js/router.js?v=admin1"></script>
-    <script src="js/records.js?v=spot1230"></script>
+    <script src="js/records.js?v=clean1230"></script>
     <script src="js/end-day.js?v=admin1"></script>
     <script src="aurora.js?v=admin1"></script>
     <script src="js/main.js?v=draft-lease"></script>

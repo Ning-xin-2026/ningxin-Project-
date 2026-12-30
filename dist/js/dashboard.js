@@ -481,7 +481,7 @@ function renderBoard(demo = false) {
     if(charts.childElementCount===1)bars.style.gridColumn="1 / -1";
     box.append(ranks,charts);
     if(extra.childElementCount)box.append(extra);
-    box.append(originComparison(reportRows),lineComparison(reportRows),detail);
+    box.append(originComparison(reportRows),detail);
     if(!demo && canWrite())window.mountWecom?.(box,rows.map(row=>row.record));
     if(!demo){
       const totals=overkillTotals(rows.map(row=>row.record));

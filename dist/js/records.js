@@ -216,18 +216,6 @@ function reviewRound(round) {
   el("roundNote").value=round.note||"";
   el("roundNote").oninput=()=>{round.note=el("roundNote").value;persist();};
   // 两项都由本轮录入者填写。仅修改旧轮次时预填能从旧备注确定的那项。
-  const line=el("blackBoxLine"),normal=el("normalLine");
-  line.checked=round.blackBoxLine===true;
-  normal.checked=round.blackBoxLine===false;
-  function readLine(){
-    if(line.checked || normal.checked)round.blackBoxLine=line.checked;
-    else delete round.blackBoxLine;
-  }
-  line.onchange=normal.onchange=event=>{
-    if(event.target.checked)(event.target===line?normal:line).checked=false;
-    readLine();
-    persist();
-  };
   const legacy=editing?roundOverkill(editing.record):{};
   for(const [key,source] of [["filmOverkill","film"],["shellOverkill","shell"]]){
     const input=el(key);
@@ -242,13 +230,18 @@ function reviewRound(round) {
   }
   const film=el("filmOverkill"),point=el("pointOverkill"),field=el("pointField");
   point.value=round.pointOverkill??"";
-  field.hidden=!point.value&&!Number(film.value);
+  field.hidden=!point.value;
+  // 仅收起显示，保留已经填好的点状件数。错误项必须可聚焦。
+  const shell=el("shellOverkill");
+  shell.onfocus=shell.onclick=()=>{field.hidden=point.validity.valid;};
+  point.oninvalid=()=>{field.hidden=false;};
   film.onfocus=film.onclick=()=>{field.hidden=false;};
   function checkPoint(){
     point.setCustomValidity(point.value&&!/^[0-9]{1,9}$/.test(point.value)?"请填写非负整数":
       Number(point.value)>Number(film.value)?"点状过杀数不能超过蓝膜过杀数。":"");
   }
   checkPoint();
+  if(!point.validity.valid)field.hidden=false;
   const readFilm=film.oninput;
   film.oninput=()=>{field.hidden=false;readFilm();checkPoint();};
   point.oninput=()=>{
@@ -259,7 +252,6 @@ function reviewRound(round) {
   el("roundConfirm").onsubmit=event=>{
     if(event.submitter?.value==="save"){
       round.pointOverkill=point.value===""?null:Number(point.value);
-      readLine();
       round.originArea=areas.find(input=>input.checked).value;
       for(const key of ["filmOverkill","shellOverkill"])round[key]=Number(el(key).value);
       persist();
