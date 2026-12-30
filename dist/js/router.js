@@ -160,9 +160,10 @@ function signIn(name) {
   username = accounts.includes(name) || ["建军","丁工"].includes(name) ? name : "访客";
   const portal=el("qualityAdmin");
   if(portal){
-    portal.hidden=true;
+    const railLink=el("adminRail");
+    portal.hidden=true;if(railLink)railLink.hidden=true;
     if(username!=="访客")fetch("/api/admin/me",{headers:{Authorization:"Bearer "+sessionStorage.getItem(tokenKey)}})
-      .then(r=>r.ok?r.json():{}).then(me=>{if(username===me.name)portal.hidden=!me.level}).catch(()=>{});
+      .then(r=>r.ok?r.json():{}).then(me=>{if(username===me.name){portal.hidden=!me.level;if(railLink)railLink.hidden=portal.hidden}}).catch(()=>{});
   }
   batchNoticePending = true;
   sharedRows.clear();

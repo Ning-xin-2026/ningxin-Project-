@@ -78,7 +78,7 @@ async function adminApi(request,env,action){
       const r=JSON.parse(hit.payload);
       const [i,c]=Object.entries(r.codes||{}).flatMap(([n,list])=>list.map(v=>[n,v])).find(([,v])=>v.toUpperCase()===code)||[];
       if(!i)continue;
-      const edits=await all("SELECT changed_at,actor,action FROM round_changes WHERE id=? ORDER BY seq",[hit.id]);
+      const edits=await all("SELECT changed_at,actor,action FROM round_changes WHERE id=? ORDER BY seq",hit.id);
       result.push({date:days.find(d=>d.id===hit.day_id)?.date||"本期",time:r.codeTimes?.["code:"+c]||r.time,person:r.person,item:title(i),kind:subtype(r,i,c),line:line(r),area:roundOrigin(r),note:r.note,edits});
     }
     return json(result);

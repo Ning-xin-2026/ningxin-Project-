@@ -73,3 +73,7 @@ form input,form select{width:155px}
 @media(max-width:1180px){.tiles{grid-template-columns:repeat(3,1fr)}.two{grid-template-columns:1fr}.chart{max-height:370px}.tiles article{margin:0}.tiles{margin-bottom:14px}}
 @media(max-width:920px){aside{position:static;width:auto;margin:10px;padding:10px 12px;display:grid;grid-template-columns:1fr auto;gap:8px}.brand{font-size:18px;margin:0}.brand svg{width:32px}footer{display:flex;padding:0;margin:auto 0}nav{display:flex;grid-column:1/-1;grid-row:2;overflow:auto;gap:4px}nav button,nav button:nth-child(6){margin:0;font-size:14px;padding:8px 10px;gap:6px;width:auto}main{margin:0;padding:12px}h1{font-size:23px}.tag{display:none}}
 @media(max-width:600px){.tiles{grid-template-columns:1fr 1fr;gap:9px}.tiles article:last-child{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}.tiles article:last-child .row{margin:0}article,.tiles article,dialog{padding:13px;border-radius:16px}h2{font-size:17px}header{gap:6px}button{padding:7px 9px}.bar{font-size:13px;grid-template-columns:15px 104px 1fr 53px}.row{gap:6px}form input,form select{width:135px}.seg button{padding:5px 10px}#filters{gap:8px}.dates input{width:133px}.brand small{letter-spacing:0}.chart{min-width:495px}}
+
+#compareRange{width:100%;font-size:13px;color:#546074}
+#periods button{padding:5px 9px}
+@media(max-width:600px){#compareRange input{width:115px;padding:6px 2px}}

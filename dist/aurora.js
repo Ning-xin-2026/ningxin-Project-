@@ -4,6 +4,7 @@ const modulesUI=[['modules','工作总览','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3z
 const rail=el('rail'),worldUI=el('aurora')
 const symbolUI=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+d+'"/></svg>'
 rail.innerHTML='<a class="iceMark" href="#home">△　AURORA</a><small>品质工作台</small>'+modulesUI.map(([p,n,d])=>'<a href="#'+p+'">'+symbolUI(d)+n+'</a>').join('')+'<a class="exitIce" href="#home">←　返回首页</a>'
+rail.querySelector(".exitIce").insertAdjacentHTML("beforebegin",'<a id="adminRail" href="/admin" hidden>'+symbolUI("M3 3v18h18M6 15l5-6 4 3 6-8")+'品质管理中心</a>');
 el('workspaceHeader').insertAdjacentHTML('afterbegin','<button id="menuBtn" aria-label="功能菜单">☰</button>')
 el('menuBtn').onclick=()=>rail.classList.toggle('expanded')
 rail.onclick=()=>rail.classList.remove('expanded')
@@ -59,7 +60,7 @@ window.auroraRoute=(page,hash)=>{
   rail.classList.remove('expanded');
   for(const a of rail.querySelectorAll('a')){
     const path=a.hash.slice(1);
-    a.hidden=!allowed().includes(path);
+    a.hidden=a.id==="adminRail"?el("qualityAdmin").hidden:!allowed().includes(path);
     a.classList.toggle('current',path===(page==='home'?'modules':page));
   }
   frame.hidden=!ice;

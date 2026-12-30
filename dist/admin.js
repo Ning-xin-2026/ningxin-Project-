@@ -30,7 +30,7 @@ function notice(msg){
   tip.hidden=false;tip.textContent=msg;clearTimeout(timer);timer=setTimeout(()=>tip.hidden=true,3600);
 }
 function setRange(i){
-  range=i;
+  range=i;$("beforeFrom").value="";
   if(i!==4){
     $("from").value=[shift(today,-6),shift(today,-14),shift(today,-29),today.slice(0,8)+"01","", "",today,shift(today,-1),shift(today,-((new Date(today).getUTCDay()+6)%7)),shift(shift(today.slice(0,8)+"01",-1).slice(0,8)+"01",0)][i];
     $("to").value=i===5?"":i===7?shift(today,-1):i===9?shift(today.slice(0,8)+"01",-1):today;
@@ -49,7 +49,7 @@ function aggregate(list){
 function delta(a,b,bad=false){
   if(!$("compare").checked)return "";
   const v=b&&a!=null?(a-b)/b:null;
-  return '<small class="'+(bad&&v?(v>0?"bad":"good"):"")+'">上期 '+fmt(b)+(v==null?"":" · "+(v>0?"+":"")+(100*v).toFixed(1)+"%")+'</small>';
+  return '<small class="'+(bad&&v?(v>0?"bad":"good"):"")+'">对比期 '+fmt(b)+(v==null?"":" · "+(v>0?"+":"")+(100*v).toFixed(1)+"%")+'</small>';
 }
 function tiles(){
   const a=aggregate(days),b=aggregate(previous);
@@ -61,7 +61,7 @@ function tiles(){
 function trend(){
   const groups=new Map();
   for(const d of days){if(!groups.has(d.date))groups.set(d.date,[]);groups.get(d.date).push(d)}
-  const data=Array.from(groups,([date,rows])=>({date,...aggregate(rows)})).reverse();
+  const data=Array.from(groups,([date,rows])=>({date,...aggregate(rows)})).sort((a,b)=>a.date.localeCompare(b.date));
   if(!data.length)return empty();
   const w=Math.max(540,Math.min(4000,110+data.length*44)),step=(w-115)/data.length;
   const scale=k=>Math.max(5,...data.map(d=>Math.ceil((d[k]||0)/5)*5))*1.1;
@@ -118,7 +118,7 @@ function reports(){
 function render(){
   const a=aggregate(days);
   const warning=a.missing?'<div class="warn">'+a.missing+' 期缺少良品翻包数。投入、良率和 PPM 暂不汇总，件数包含所有归档。'+button("查看归档","nav",1)+'</div>':"";
-  const summary=tiles()+warning;
+  const summary=tiles()+warning+(days.length?'<div class="row muted">蓝膜 '+fmt(a.film)+' 件 · '+fmt(ppm(a.film,a.input))+' PPM　 壳体 '+fmt(a.shell)+' 件 · '+fmt(ppm(a.shell,a.input))+' PPM</div>':"");
   const extra='<div class="seg">'+["件数","PPM"].map((s,i)=>button(s,"mode",i,i===mode?"active":"")).join("")+'</div>';
   const kinds=items.flatMap(([name],i)=>{
     const obj={};
@@ -126,7 +126,7 @@ function render(){
     return Object.entries(obj).map(([k,n])=>[esc(name),esc(k),fmt(n),pct(n,sum(days,d=>d.counts[i])),button("查看条码","kind",JSON.stringify({item:i+1,kind:k}))]);
   });
   $("content").innerHTML=(!days.length?card("当前筛选",empty("该时段暂无归档数据")+button("查看全部归档","period",5)):
-    page===0?summary+'<div class="two">'+card("投入与不良率趋势",trend())+card("不良项目 TOP10",ranking(),extra)+'</div>'+archive(false):
+    page===0?summary+'<div class="two">'+card("投入与不良率趋势",trend())+card("不良项目 TOP10",ranking(),extra)+'</div>'+archive(false)+reports():
     page===1?warning+archive(true)+reports():
     page===2?summary+card("不良项目分析",ranking(true))+card("子分类明细",table("不良项 子分类 件数 占父项 操作",kinds)):
     page===3?breakdown("lines"):page===4?breakdown("areas"):
@@ -155,11 +155,17 @@ async function load(){
   if(p.from&&p.to&&p.from>p.to)throw Error("开始日期不能晚于结束日期");
   if(!p.from||!p.to)$("compare").checked=false;
   const compare=$("compare").checked&&[0,2].includes(page);
-  const before=compare?shift(p.from,-1-(Date.parse(p.to)-Date.parse(p.from))/86400000):p.from;
-  const res=await api("summary",{...p,from:before});
+  $("compareRange").hidden=!compare;
+  if(compare&&(!$("beforeFrom").value||!$("beforeTo").value)){
+    $("beforeFrom").value=shift(p.from,-1-(Date.parse(p.to)-Date.parse(p.from))/86400000);
+    $("beforeTo").value=shift(p.from,-1);
+  }
+  const start=$("beforeFrom").value,end=$("beforeTo").value;
+  if(compare&&start>end)throw Error("请检查对比日期");
+  const res=await api("summary",{...p,from:compare&&start<p.from?start:p.from,to:compare&&end>p.to?end:p.to});
   if(seq!==ticket)return;
-  items=res.items;days=res.days.filter(d=>d.date>=p.from);
-  previous=res.days.filter(d=>d.date<p.from);
+  items=res.items;days=res.days.filter(d=>d.date>=p.from&&(!p.to||d.date<=p.to));
+  previous=compare?res.days.filter(d=>d.date>=start&&d.date<=end):[];
   render();
 }
 async function reload(){
@@ -206,7 +212,7 @@ async function download(args={}){
 }
 async function act(action,v){
   if(action==="nav"){page=+v;return reload()}
-  if(action==="period"){setRange(+v);if(+v===4)return $("from").focus();return reload()}
+  if(action==="period"){setRange(+v);if(+v===4)$("from").focus();return reload()}
   if(action==="mode"){mode=+v;return render()}
   if(action==="edit")return edit(v);
   if(action==="trace")return trace(v);
@@ -242,7 +248,7 @@ document.addEventListener("submit",async e=>{
 $("close").onclick=()=>$("modal").close();
 $("refresh").onclick=()=>location.reload();
 $("export").onclick=()=>download().catch(e=>notice(e.message));
-for(const k of ["from","to","direction","compare"])$(k).onchange=()=>{if(k==="from"||k==="to")setRange(4);reload()};
+for(const k of ["from","to","direction","compare","beforeFrom","beforeTo"])$(k).onchange=()=>{if(k==="from"||k==="to")setRange(4);reload()};
 window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
 api("me").then(r=>{
   if(!r.level)throw Error("此账号尚未获得后台访问权限，请联系宁欣。");
