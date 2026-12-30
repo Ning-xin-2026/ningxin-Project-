@@ -58,6 +58,8 @@
       #board .overkillTotals{margin-top:16px;padding:14px 18px;background:#edf8ffdf;color:#112c41;text-shadow:none}
       .overkillTotals div{display:flex;justify-content:space-between;align-items:center;padding:10px 0}
       .overkillTotals div+div{border-top:1px solid #29436330}
+      .overkillTotals .pointDetail{display:block;font-size:14px;line-height:1.65;padding-bottom:10px;border-bottom:1px solid #9ec9d54d}
+      #pointField[hidden]{display:none!important}
       .overkillTotals strong{font-size:21px;font-variant-numeric:tabular-nums}
       .periodAlert:not([hidden]){display:block;background:#fff3d8eF;color:#663904;padding:12px 15px;border:1px solid #e7bc6f;border-radius:14px;line-height:1.6;text-shadow:none}
       #roundHistory{width:min(92vw,540px);max-height:84dvh;overflow:auto;box-sizing:border-box;border:1px solid #fff9;border-radius:22px;background:#f6f9fffa;color:#132e46;padding:18px;text-shadow:none}
@@ -112,8 +114,9 @@
 <!-- updates-start -->
     <nav id="releaseNav" aria-label="更新记录">
       <details>
-        <summary><b>更新记录</b><time datetime="2026-12-30">12.30</time><span>品质管理中心与报表自动保存</span></summary>
+        <summary><b>更新记录</b><time datetime="2026-12-30">12.30</time><span>点状过杀分区统计与手机端优化</span></summary>
         <ol>
+          <li><time datetime="2026-12-30">12.30</time><div><strong>点状过杀分区统计</strong><p>点击蓝膜过杀可填写其中的点状过杀数，汇总盘按翻包、中心库展示。管理中心手机导航和日期选择改为分行排列。</p></div></li>
           <li><time datetime="2026-12-30">12.30</time><div><strong>品质管理中心上线</strong><p>本期良品翻包、出货方向、漏杀与速率自动保存。获得授权后可查看归档趋势、追溯条码。</p></div></li>
           <li><time datetime="2026-12-30">12.30</time><div><strong>14.1 点状分类调整</strong><p>扫码时可选单点、密集、线状。汇总和分类复制将原密集（小）、密集（大）合并为密集，线条计入线状。历史记录保留原值。</p></div></li>
           <li><time datetime="2026-12-26">12.26</time><div><strong>14.1 点状破损分类</strong><p>扫码前选单点、线条、密集或深度，再次点选可取消。汇总盘、线体对比及条码表同步显示。12 月 26 日上午的上、中、下依次转为单点、线条、密集，往期位置保留。</p></div></li>
@@ -303,8 +306,9 @@
         <div id="overkillFields">
           <label>蓝膜过杀（必填）<input id="filmOverkill" form="roundConfirm" required inputmode="numeric" pattern="[0-9]{1,9}" placeholder="件数"></label>
           <label>壳体过杀（必填）<input id="shellOverkill" form="roundConfirm" required inputmode="numeric" pattern="[0-9]{1,9}" placeholder="件数"></label>
+          <label id="pointField" hidden style="grid-column:1/-1">此轮点状过杀数<input id="pointOverkill" form="roundConfirm" inputmode="numeric" pattern="[0-9]{1,9}" placeholder="蓝膜过杀中的点状件数，选填"></label>
         </div>
-        <small>没有过杀请填 0，两项都不计入不良总数。</small>
+        <small>没有过杀请填 0。点状已含在蓝膜过杀内，过杀不计入不良总数。</small>
         <fieldset class="areas">
           <legend>不良来源（必选）</legend>
           <label class="lineChoice"><input type="radio" id="repackArea" name="originArea" form="roundConfirm" value="翻包" required>翻包</label>
@@ -436,11 +440,11 @@
     </main>
     <script src="vendor/jsQR.js"></script>
     <!-- 按依赖顺序加载各功能，最后由 main 初始化页面。 -->
-    <script src="js/catalog-seed.js?v=point1230b"></script>
-    <script src="js/state.js?v=point1230b"></script>
+    <script src="js/catalog-seed.js?v=spot1230"></script>
+    <script src="js/state.js?v=spot1230"></script>
     <script src="js/entry.js?v=pole-grade-1"></script>
-    <script src="js/shared.js?v=origin1224"></script>
-    <script src="js/dashboard.js?v=point1230b"></script>
+    <script src="js/shared.js?v=spot1230"></script>
+    <script src="js/dashboard.js?v=spot1230"></script>
     <script src="js/navigation.js?v=draft-lease"></script>
     <script src="js/damage.js?v=point1230b"></script>
     <script src="js/scanner.js?v=blue1220"></script>
@@ -448,7 +452,7 @@
     <script src="js/catalog.js?v=switch1224"></script>
     <script src="js/shell-audit.js?v=full-audit-1"></script>
     <script src="js/router.js?v=admin1"></script>
-    <script src="js/records.js?v=origin1224"></script>
+    <script src="js/records.js?v=spot1230"></script>
     <script src="js/end-day.js?v=admin1"></script>
     <script src="aurora.js?v=admin1"></script>
     <script src="js/main.js?v=draft-lease"></script>

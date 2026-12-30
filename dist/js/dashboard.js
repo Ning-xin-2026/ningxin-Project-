@@ -490,6 +490,15 @@ function renderBoard(demo = false) {
         const line=boardNode("div");
         line.append(boardNode("span",name+"今日过杀："),boardNode("strong",count+" 件"));
         card.append(line);
+        if(name==="蓝膜"){
+          const p=pointOverkillTotals(rows.map(row=>row.record));
+          const n=p.翻包+p.中心库+p.待确认;
+          const small=boardNode("small","点状过杀数量 "+n+" pcs","pointDetail");
+          small.append(boardNode("br"),"（翻包："+p.翻包+" pcs　中心库："+p.中心库+" pcs）");
+          if(p.待确认)small.append("来源待确认："+p.待确认+" pcs");
+          if(p.missing)small.append(boardNode("br"),p.missing+" 轮未填点状数，仅统计已填数量。");
+          card.append(small);
+        }
       }
       if(totals.missing)card.append(boardNode("small",totals.missing+" 轮旧记录未填过杀数量，合计仅含已知件数。"));
       box.append(card);

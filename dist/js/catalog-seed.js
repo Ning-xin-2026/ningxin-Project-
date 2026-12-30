@@ -266,6 +266,17 @@ function roundOverkill(row){
   if(row.person==="进博")return {film:null,shell:value};
   return {film:["宁欣","大茹","一亮"].includes(row.person)?value:null,shell:null};
 }
+function pointOverkillTotals(rows){
+  const result={"翻包":0,"中心库":0,"待确认":0,missing:0};
+  for(const row of rows){
+    if(row.deleted||row.archived)continue;
+    if(row.pointSummary){
+      for(const key of Object.keys(result))result[key]+=row.pointSummary[key]||0;
+    }else if(row.pointOverkill!=null)result[roundOrigin(row)]+=row.pointOverkill;
+    else if(roundOverkill(row).film>0)result.missing++;
+  }
+  return result;
+}
 function overkillTotals(rows){
   const totals={film:0,shell:0,missing:0};
   for(const row of rows){

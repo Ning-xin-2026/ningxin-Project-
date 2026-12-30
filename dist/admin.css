@@ -77,3 +77,28 @@ form input,form select{width:155px}
 #compareRange{width:100%;font-size:13px;color:#546074}
 #periods button{padding:5px 9px}
 @media(max-width:600px){#compareRange input{width:115px;padding:6px 2px}}
+
+.seg button{flex:none}
+@media(max-width:920px){
+  :root{-webkit-text-size-adjust:100%}
+  aside{grid-template-columns:minmax(0,1fr) auto}
+  footer{display:grid;text-align:right;gap:3px}
+  nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  nav button,nav button:nth-child(6){justify-content:center;padding:8px 0;min-height:40px}
+  #periods{width:100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+  #periods button{padding:6px 0;min-height:36px}
+  header{flex-wrap:wrap}
+  #compareRange:not([hidden]){display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+}
+@media(max-width:520px){
+  nav button svg{display:none}
+  nav button,nav button:nth-child(6),#periods button{font-size:13px}
+  .dates{width:100%}
+  .dates input{flex:1;padding:6px 2px}
+}
+@media(max-width:360px){
+  aside{margin:6px;padding:8px}
+  .brand{gap:4px;font-size:16px}
+  footer,.brand small,nav button,nav button:nth-child(6),#periods button{font-size:12px}
+  #compareRange input{width:100px}
+}

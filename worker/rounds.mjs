@@ -174,7 +174,11 @@ async function rounds(request,env,path){
     const originArea=r.originArea===undefined?previous?.originArea:r.originArea;
     if(originArea!==undefined && !["翻包","中心库"].includes(originArea))
       return json({message:"请选择翻包或中心库"},400);
-    next={id,originArea,blackBoxLine,filmOverkill:r.filmOverkill,shellOverkill:r.shellOverkill,note:r.note||"",unknown:unknownBatches(r,previous,user.name,now),person:previous?.person||user.name,time:previous?.time||Date.now(),counts:r.counts,damageTypes:r.damageTypes||{},positions:r.positions||{},codes:r.codes||{},labels:r.labels||{},codeTimes:r.codeTimes||{},scanHits:r.scanHits||{},scanStarted:r.scanStarted||{}};
+    // 旧客户端未传字段时保留已填值，显式传 null 则清除。
+    const pointOverkill=r.pointOverkill===undefined?previous?.pointOverkill:r.pointOverkill??undefined;
+    if(pointOverkill!==undefined&&(!Number.isSafeInteger(pointOverkill)||pointOverkill<0||pointOverkill>r.filmOverkill))
+      return json({message:"点状过杀须为非负整数，且不能超过蓝膜过杀。"},400);
+    next={id,originArea,blackBoxLine,pointOverkill,filmOverkill:r.filmOverkill,shellOverkill:r.shellOverkill,note:r.note||"",unknown:unknownBatches(r,previous,user.name,now),person:previous?.person||user.name,time:previous?.time||Date.now(),counts:r.counts,damageTypes:r.damageTypes||{},positions:r.positions||{},codes:r.codes||{},labels:r.labels||{},codeTimes:r.codeTimes||{},scanHits:r.scanHits||{},scanStarted:r.scanStarted||{}};
   }else if(request.method==="DELETE"&&previous){next={id,deleted:true};}
   else return json({},405);
   next.revision=crypto.randomUUID();next.operation=op;next.actor=user.name;

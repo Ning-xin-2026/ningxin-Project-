@@ -151,6 +151,7 @@ function renderRecords() {
           .join("\n") || "本轮各项均为 0");
       const over=roundOverkill(r);
       info.textContent+="\n蓝膜过杀："+(over.film==null?"未填":over.film+" 件")+" · 壳体过杀："+(over.shell==null?"未填":over.shell+" 件");
+      if(r.pointOverkill!=null)info.textContent+="\n其中点状过杀："+r.pointOverkill+" 件";
       if(r.note)info.textContent+="\n备注："+r.note;
       const edit = document.createElement("a");
       edit.href = "#edit/" + key.slice(rowPrefix.length);
@@ -239,8 +240,25 @@ function reviewRound(round) {
     input.oninvalid=()=>input.setCustomValidity("请填写 0 到 999999999 的整数，没有请填 0。");
     input.setCustomValidity("");
   }
+  const film=el("filmOverkill"),point=el("pointOverkill"),field=el("pointField");
+  point.value=round.pointOverkill??"";
+  field.hidden=!point.value&&!Number(film.value);
+  film.onfocus=film.onclick=()=>{field.hidden=false;};
+  function checkPoint(){
+    point.setCustomValidity(point.value&&!/^[0-9]{1,9}$/.test(point.value)?"请填写非负整数":
+      Number(point.value)>Number(film.value)?"点状过杀数不能超过蓝膜过杀数。":"");
+  }
+  checkPoint();
+  const readFilm=film.oninput;
+  film.oninput=()=>{field.hidden=false;readFilm();checkPoint();};
+  point.oninput=()=>{
+    checkPoint();
+    round.pointOverkill=/^[0-9]{1,9}$/.test(point.value)?Number(point.value):null;
+    persist();
+  };
   el("roundConfirm").onsubmit=event=>{
     if(event.submitter?.value==="save"){
+      round.pointOverkill=point.value===""?null:Number(point.value);
       readLine();
       round.originArea=areas.find(input=>input.checked).value;
       for(const key of ["filmOverkill","shellOverkill"])round[key]=Number(el(key).value);

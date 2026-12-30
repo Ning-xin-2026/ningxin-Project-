@@ -77,7 +77,7 @@ export default {async fetch(request,env){
             }
           }
         }
-        return json([{id:"summary",counts,originCounts:originCounts(activeRows),filmOverkill:over.film,shellOverkill:over.shell,overkillMissing:over.missing,filmTotals:{forms,positions,linePoints,lines},shellTotals}]);
+        return json([{id:"summary",counts,pointSummary:pointOverkillTotals(activeRows),originCounts:originCounts(activeRows),filmOverkill:over.film,shellOverkill:over.shell,overkillMissing:over.missing,filmTotals:{forms,positions,linePoints,lines},shellTotals}]);
       }
       const allowed=name==="建军" ? "/api/catalog" : "/api/table-view";
       const canExport = name === "丁工" && request.method === "GET" && ["/api/excel/log", "/api/excel/codes"].includes(path);

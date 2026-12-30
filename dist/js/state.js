@@ -62,7 +62,7 @@ function readDraft() {
         value.blackBoxLine=saved.blackBoxLine;
       if(["翻包","中心库"].includes(saved.originArea))value.originArea=saved.originArea;
       value.note=saved.note||"";
-      for(const key of ["filmOverkill","shellOverkill"]){
+      for(const key of ["filmOverkill","shellOverkill","pointOverkill"]){
         if(Number.isSafeInteger(saved[key])&&saved[key]>=0)value[key]=saved[key];
       }
       value.codeTimes = saved.codeTimes || {};

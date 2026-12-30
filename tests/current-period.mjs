@@ -33,7 +33,7 @@ for(const bad of [undefined,null,"",1.5,-1,1000000000]){
     assert.equal((await api.rounds(req("PUT",body,a),env,"/api/rounds/"+crypto.randomUUID())).status,400);
   }
 }
-const edit=req("PUT",{...stored,filmOverkill:11,shellOverkill:0},b);
+const edit=req("PUT",{...stored,filmOverkill:11,shellOverkill:0,pointOverkill:4},b);
 edit.headers.set("If-Match",stored.revision);
 const revised=await (await api.rounds(edit,env,"/api/rounds/"+id)).json();
 assert.deepEqual([revised.filmOverkill,revised.shellOverkill,revised.person],[11,0,"宁欣"]);
@@ -83,3 +83,13 @@ assert.equal(changed.originArea,"翻包");
 const kept=await (await changeLine({...changed,originArea:undefined},true,2)).json();
 assert.equal(kept.originArea,"翻包");
 assert.equal(kept.blackBoxLine,true);
+
+assert.equal(revised.pointOverkill,4);
+for(const pointOverkill of [-1,"1",1.5,3]){
+  const request=req("PUT",{counts:[0],filmOverkill:2,shellOverkill:0,pointOverkill},a);
+  assert.equal((await api.rounds(request,env,"/api/rounds/"+crypto.randomUUID())).status,400);
+}
+const pointTotals=Function(read("dist/js/catalog-seed.js")+"\nreturn pointOverkillTotals")();
+const split=pointTotals([{originArea:"翻包",pointOverkill:5},{person:"一亮",pointOverkill:3},{filmOverkill:4},{deleted:true,pointOverkill:7}]);
+assert.deepEqual(split,{翻包:5,中心库:3,待确认:0,missing:1});
+assert.deepEqual(pointTotals([{pointSummary:split}]),split);
