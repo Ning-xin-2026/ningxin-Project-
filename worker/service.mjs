@@ -91,7 +91,7 @@ export default {async fetch(request,env){
     if(!session.ok)return session;
     if((await session.json()).name!=="宁欣")return json({},403);
     const id=new URL(request.url).searchParams.get("id");
-    if(!id)return json((await env.DB.prepare("SELECT id,closed_at,pieces,rounds FROM closed_days ORDER BY closed_at DESC").all()).results);
+    if(!id)return json(await archiveDates(env.DB,(await env.DB.prepare("SELECT id,closed_at,pieces,rounds FROM closed_days ORDER BY closed_at DESC").all()).results));
     const data=await env.DB.prepare("SELECT payload FROM closed_logs WHERE day_id=?").bind(id).all();
     if(!data.results.length)return json({},404);
     return json(data.results.map(({payload})=>{

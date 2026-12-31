@@ -118,7 +118,7 @@ function trend(){
       (i%Math.max(1,Math.ceil(42/step))===0?'<text x="'+x+'" y="249" text-anchor="middle">'+d.date.slice(5).replace("-","/")+'</text>':"")+
       '<rect class="hit" x="'+(x-step/2)+'" y="8" height="245" width="'+step+'" fill="transparent"/></g>';
   });
-  return '<div class="row muted"><span style="color:#5595ed">▰ 投入量（件）</span><span class="accent">━○━ 不良率（PPM）</span></div><div class="scroll"><svg class="chart" style="min-width:'+Math.max(w*.9,490)+'px" viewBox="0 0 '+w+' 265"><defs><linearGradient id="bars" x2="0" y2="1"><stop stop-color="#91bfff"/><stop offset="1" stop-color="#e2efff"/></linearGradient></defs>'+grid+bars+lines+dots+'</svg></div><small>按北京时间归档日合并 · 点击日期查看明细 · 缺少投入时留空</small>';
+  return '<div class="row muted"><span style="color:#5595ed">▰ 投入量（件）</span><span class="accent">━○━ 不良率（PPM）</span></div><div class="scroll"><svg class="chart" style="min-width:'+Math.max(w*.9,490)+'px" viewBox="0 0 '+w+' 265"><defs><linearGradient id="bars" x2="0" y2="1"><stop stop-color="#91bfff"/><stop offset="1" stop-color="#e2efff"/></linearGradient></defs>'+grid+bars+lines+dots+'</svg></div><small>按首条有效日志日期合并（北京时间） · 点击日期查看明细 · 缺少投入时留空</small>';
 }
 function ranking(full=false){
   const a=aggregate(days),b=aggregate(previous);
@@ -128,8 +128,8 @@ function ranking(full=false){
   return data.filter(x=>x.n).slice(0,10).map((x,i)=>'<button class="bar" data-act="item" data-val="'+x.i+'"><small>'+(i+1)+'</small><span title="'+esc(x.name)+'">'+esc(x.name)+'</span><i><b style="width:'+100*x.n/data[0].n+'%"></b></i><strong>'+fmt(mode?ppm(x.n,a.input):x.n)+'</strong></button>').join("")||empty("暂无不良记录");
 }
 function archive(full){
-  return card(full?"历史归档":"每日归档明细",table("归档时间 出货方向 投入量 良品翻包 蓝膜 壳体 其他 不良总数 不良率(PPM) 操作",(full?days:days.slice(0,5)).map(d=>[
-    clock(d.closed_at).slice(0,16),'<span class="chip">'+esc(d.report.values.direction||"未填")+'</span>',fmt(d.input),fmt(d.good),fmt(d.film),fmt(d.shell),fmt(d.total-d.film-d.shell),fmt(d.total),fmt(ppm(d.total,d.input)),button("查看明细","id",d.id)+(me.level==="owner"?button(d.good==null?"补录":"编辑","edit",d.id):"")
+  return card(full?"历史归档":"每日归档明细",table("归属日 出货方向 投入量 良品翻包 蓝膜 壳体 其他 不良总数 不良率(PPM) 操作",(full?days:days.slice(0,5)).map(d=>[
+    d.date+'<br><small class="muted">'+clock(d.closed_at).slice(5,16)+' 归档</small>' ,'<span class="chip">'+esc(d.report.values.direction||"未填")+'</span>',fmt(d.input),fmt(d.good),fmt(d.film),fmt(d.shell),fmt(d.total-d.film-d.shell),fmt(d.total),fmt(ppm(d.total,d.input)),button("查看明细","id",d.id)+(me.level==="owner"?button(d.good==null?"补录":"编辑","edit",d.id):"")
   ])),full?"":button("查看全部 ›","nav",1));
 }
 function breakdown(key){
@@ -145,7 +145,7 @@ function breakdown(key){
   }))) : "");
 }
 function reports(){
-  return card("过杀与漏杀明细",table("归档日 过杀数 过杀抽检数 过杀PPM 漏杀数 漏杀抽检数 漏杀PPM 开班速率 装箱速率",days.map(d=>{
+  return card("过杀与漏杀明细",table("归属日 过杀数 过杀抽检数 过杀PPM 漏杀数 漏杀抽检数 漏杀PPM 开班速率 装箱速率",days.map(d=>{
     const v=d.report.values,m=v.miss?+v.miss:null,s=m==null||d.good==null?null:d.good/(v.direction==="欧洲"?2:1)+m;
     return [d.date,...(d.missing?["未填全","—","—"]:[fmt(d.over),fmt(d.total+d.over),fmt(ppm(d.over,d.total+d.over))]),fmt(m),fmt(s),fmt(ppm(m,s)),esc(v.start||"—"),esc(v.pack||"—")];
   })));
@@ -227,7 +227,7 @@ async function detail(args={},idx=0){
     '<input name="person" placeholder="录入人" value="'+esc(args.person)+'"><input name="lot" placeholder="刻码批次，如 GBG" maxlength="3" value="'+esc(args.lot)+'">';
   const pagination='<div class="row">'+data.matched+' 行 · 第 '+(idx+1)+' 页 '+(idx?button("上一页","prev"):"")+(data.matched>(idx+1)*100?button("下一页","next"):"")+(canExport()?button("导出筛选明细","filtered"):"")+'</div>';
   modal("归档明细"+(args.kind?" · "+args.kind:""),'<form id="filter">'+fields+'<button class="blue">筛选</button>'+button("重置","clear")+'</form>'+pagination+
-    table("归档日 录入人 区域 线体 不良项 子分类 条码 件数 录入时间 备注 轮次",data.rows.map(([date,id,n,a,l,item,k,c,count,t,note])=>[date,...[n,a,l,item,k].map(esc),c?button(c,"trace",c):"—",count,clock(t),esc(note),esc(id)])));
+    table("归属日 录入人 区域 线体 不良项 子分类 条码 件数 录入时间 备注 轮次",data.rows.map(([date,id,n,a,l,item,k,c,count,t,note])=>[date,...[n,a,l,item,k].map(esc),c?button(c,"trace",c):"—",count,clock(t),esc(note),esc(id)])));
 }
 function batchPanel(){
   return card("批量查询",`<p class="muted">粘贴 Excel 多行多列，或用空格、逗号、分号分隔。查询本期和全部归档。</p>
@@ -273,7 +273,7 @@ function initBatch(){
         if(!hits.length)rows.push([...base,...Array(9).fill("")]);
         for(const r of hits)rows.push([...base,r.date,r.item,r.kind,r.person,r.area,r.line,clock(r.time),r.note,r.id]);
       });
-      const head="序号 条码 状态 批次 归档日 不良项 子分类 录入人 区域 线体 扫码或录入时间 备注 轮次";
+      const head="序号 条码 状态 批次 归属日 不良项 子分类 录入人 区域 线体 扫码或录入时间 备注 轮次";
       let page=0;
       function draw(){
         const start=page*100;
@@ -304,7 +304,7 @@ async function trace(code){
 }
 function edit(id){
   const d=days.find(d=>d.id===id),v=d.report.values;
-  modal("归档补录 · "+clock(d.closed_at),'<p>不良总数 '+fmt(d.total)+' 件 · 保存后重新计算投入和 PPM，原始扫码记录保留。</p><form id="edit" data-id="'+esc(id)+'"><label>出货方向<select name="direction" required>'+options([["","请选择"],["欧洲","欧洲"],["BBA","BBA"]],v.direction)+'</select></label>'+
+  modal("归档补录 · "+d.date,'<p>不良总数 '+fmt(d.total)+' 件 · 保存后重新计算投入和 PPM，原始扫码记录保留。</p><form id="edit" data-id="'+esc(id)+'"><label>出货方向<select name="direction" required>'+options([["","请选择"],["欧洲","欧洲"],["BBA","BBA"]],v.direction)+'</select></label>'+
     ["good","miss","start","pack"].map((k,i)=>'<label>'+["良品翻包数","漏杀数","开班速率","装箱速率"][i]+'<input inputmode="'+(i<2?"numeric":"decimal")+'" name="'+k+'" value="'+esc(v[k])+'" '+(i===0?"required":"")+'></label>').join("")+'<button class="blue">保存本期</button></form>');
 }
 async function download(args={}){

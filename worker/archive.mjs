@@ -47,3 +47,16 @@ async function endDay(request,env){
   }
   return json(await receipt());
 }
+
+// 归属日按首轮有效日志的首次保存时间计算，保留真实结转时间及原有期次。
+async function archiveDates(db,days){
+  const {results}=await db.prepare(`SELECT day_id,MIN(json_extract(payload,'$.time')) AS first_at
+    FROM closed_logs WHERE coalesce(json_extract(payload,'$.deleted'),0)=0
+    AND json_extract(payload,'$.time')>0 GROUP BY day_id`).all();
+  const first=new Map(results.map(r=>[r.day_id,Number(r.first_at)]));
+  for(const d of days){
+    const t=first.get(d.id);
+    d.date=new Date((Number.isSafeInteger(t)&&t>0&&t<8640000000000000-28800000?t:Number(d.closed_at))+28800000).toISOString().slice(0,10);
+  }
+  return days;
+}

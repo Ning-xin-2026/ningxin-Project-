@@ -1,6 +1,5 @@
 // 附加表只追加版本。第 N 期以它之前最后一条归档的 rowid 为键，不依赖日期和班次。
 const adminFields=["direction","good","miss","start","pack"];
-const adminDate=t=>new Date(Number(t)+28800000).toISOString().slice(0,10);
 function adminRecord(entry){
   return entry?{version:entry.version_no,by:entry.editor,at:entry.saved_at,values:JSON.parse(entry.body)}:{version:0,values:{}};
 }
@@ -27,7 +26,8 @@ async function adminApi(request,env,action){
   }
   const days=await all("SELECT rowid,id,closed_at,pieces,rounds FROM closed_days ORDER BY rowid");
   let period=0;
-  for(const day of days){day.period=period;period=day.rowid;day.date=adminDate(day.closed_at)}
+  for(const day of days){day.period=period;period=day.rowid}
+  if(action!=="report"&&action!=="access")await archiveDates(db,days);
   if(action==="report"||action==="access"){
     const id=q.get("id"),live=action==="report"&&!id;
     if(id&&!owner)return json({},403);
@@ -144,8 +144,8 @@ async function adminApi(request,env,action){
   if(action==="summary")return json({days:totals,items:items.map(i=>[i.name,i.group]),name,level});
   if(action==="detail")return json({rows,matched});
   if(matched>50000)return json({message:"明细超过 5 万行，请缩短日期范围"},413);
-  const sheets=[["明细",[["归档日","轮次","录入人","区域","线体","不良项","子类","条码","件数","录入时间","备注"],...rows.map(row=>{row[9]=new Date(row[9]+28800000).toISOString().slice(0,19).replace("T"," ");return row})]]];
-  if(!["lot","item","line","person","area","kind"].some(k=>q.get(k)))sheets.unshift(["归档汇总",[["归档日","出货方向","投入","良品翻包","蓝膜","壳体","不良","PPM","过杀","漏杀","开班速率","装箱速率"],...totals.map(d=>{
+  const sheets=[["明细",[["归属日","轮次","录入人","区域","线体","不良项","子类","条码","件数","录入时间","备注"],...rows.map(row=>{row[9]=new Date(row[9]+28800000).toISOString().slice(0,19).replace("T"," ");return row})]]];
+  if(!["lot","item","line","person","area","kind"].some(k=>q.get(k)))sheets.unshift(["归档汇总",[["归属日","出货方向","投入","良品翻包","蓝膜","壳体","不良","PPM","过杀","漏杀","开班速率","装箱速率"],...totals.map(d=>{
     const v=d.report.values;
     return [d.date,v.direction,d.input,d.good,d.film,d.shell,d.total,d.input?Math.round(1e6*d.total/d.input):null,d.missing?null:d.over,...["miss","start","pack"].map(k=>v[k]?+v[k]:null)];
   })]]);

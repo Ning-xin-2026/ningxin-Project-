@@ -114,8 +114,9 @@
 <!-- updates-start -->
     <nav id="releaseNav" aria-label="更新记录">
       <details>
-        <summary><b>更新记录</b><time datetime="2026-12-31">12.31</time><span>点状破损必须选择分类</span></summary>
+        <summary><b>更新记录</b><time datetime="2026-12-31">12.31</time><span>归档按首条不良日志日期统计</span></summary>
         <ol>
+          <li><time datetime="2026-12-31">12.31</time><div><strong>跨天归档日期修正</strong><p>整期按首条有效不良日志的北京时间归属，实际归档时间保留。</p></div></li>
           <li><time datetime="2026-12-31">12.31</time><div><strong>14.1 点状分类必选</strong><p>先选单点、密集或线状，再连续录入同类条码。旧草稿缺少分类时，在核对页面逐条补选后保存。</p></div></li>
           <li><time datetime="2026-12-30">12.30</time><div><strong>目标 PPM 试算</strong><p>工作总览自动带入本期不良数，填写目标 PPM 即可查看最低总投入和所需良品翻包数。手动试算不会修改报表。</p></div></li>
           <li><time datetime="2026-12-30">12.30</time><div><strong>批量条码追溯</strong><p>在管理中心粘贴 Excel 条码，按原顺序查看本期及归档记录。重复输入、未查到和多次命中分别标注，可点击条码查看轮次操作记录。</p></div></li>
@@ -476,7 +477,7 @@
     <link rel="stylesheet" href="pet/inspection.css?v=miss1220" />
     <script defer src="pet/inspection.js?v=1"></script>
     <script defer src="pet/previous.js?v=5"></script>
-    <script defer src="pet/top5.js?v=admin1"></script>
+    <script defer src="pet/top5.js?v=first1231"></script>
     <script defer src="pet/workbench.js?v=top5"></script>
     <link rel="stylesheet" href="pet/chat.css?v=chat2" /><script defer src="pet/chat.js?v=point1230b"></script><!-- pet-end -->
   </body>

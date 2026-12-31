@@ -71,3 +71,14 @@ test("批量追溯跨本期和归档，保留同码历史并限制权限与批�
  assert.equal(r[0].date,"本期");assert.equal(r[2].id,"prev");assert.match(r[0].kind,/单点/);
  assert.equal((await (await api("trace?code=abc")).json()).length,2);
 });
+test("跨天归档按首条有效日志的北京时间筛选，保留实际归档时间",async t=>{
+ const {db,client}=setup(t),api=await client("宁欣");
+ const at=Date.parse("2026-12-31T08:30:00+08:00");
+ db.prepare("INSERT INTO closed_days VALUES(?,?,?,?,?,?)").run("night",at,"宁欣",2,2,0);
+ for(const [id,time,deleted] of [["late",at-60000,false],["early",Date.parse("2026-12-30T00:01:00+08:00"),false],["removed",at-172800000,true]]){
+   db.prepare("INSERT INTO closed_logs VALUES(?,?,?)").run(id,"night",JSON.stringify({time,deleted,person:"进博",counts:[1],codes:{}}));
+ }
+ const get=async day=>(await (await api("summary?from="+day+"&to="+day)).json()).days;
+ assert.deepEqual((await get("2026-12-30")).map(d=>[d.date,d.closed_at,d.total]),[["2026-12-30",at,2]]);
+ assert.deepEqual(await get("2026-12-31"),[]);
+});

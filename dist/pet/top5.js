@@ -261,7 +261,7 @@ function wecomPanel(){
       for(const day of days){
         if([...period.options].some(opt=>opt.value===day.id))continue;
         const date=new Date(Number(day.closed_at)+28800000).toISOString().slice(0,19).replace("T"," ");
-        period.add(new Option("归档 "+date+" · "+day.pieces+" 件",day.id));
+        period.add(new Option((day.date||date.slice(0,10))+" · "+day.pieces+" 件 · "+date.slice(5,16)+" 归档",day.id));
       }
     }).catch(()=>{listed=false;period.options[0].text="本期 · 归档列表加载失败，点此重试"});
   }
