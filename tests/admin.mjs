@@ -32,13 +32,14 @@ test("按归档顺序关联投入，同日两期独立，空值不算零，过�
  const code="0ZZCE11431B00SGBG0021142",at=Date.now();
  for(const id of ["a","b"]){
    db.prepare("INSERT INTO closed_days VALUES(?,?,?,?,?,?)").run(id,at,"宁欣",1,547,1);
-   db.prepare("INSERT INTO closed_logs VALUES(?,?,?)").run(id,id,JSON.stringify({time:at,person:"进博",counts:[112,...Array(12).fill(0),435],codes:{14:[code]},damageTypes:{["code:"+code]:1},positions:{["code:"+code]:"密集（小）"}}));
+   db.prepare("INSERT INTO closed_logs VALUES(?,?,?)").run(id,id,JSON.stringify({time:at,person:"进博",filmOverkill:100,shellOverkill:0,pointOverkill:80,counts:[112,...Array(12).fill(0),435],codes:{14:[code]},damageTypes:{["code:"+code]:1},positions:{["code:"+code]:"密集（小）"}}));
    db.prepare("INSERT INTO closed_codes VALUES(?,?,?)").run(id,14,code);
  }
  assert.equal((await user("report",{...body,version:1})).status,409);
  assert.equal((await user("report?id=a")).status,403);
  assert.equal((await (await user("report")).json()).version,0);
  const {days}=await (await api("summary")).json();
+ assert.deepEqual([days[0].over,days[0].released],[100,80]);
  assert.equal(days[0].input,null);assert.equal(days[1].input,80647);
  assert.equal(days[1].areas.翻包.total,547);assert.equal(days[1].points.密集,1);
  assert.equal((await (await api("trace?code="+code)).json()).length,2);

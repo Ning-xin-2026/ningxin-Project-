@@ -101,12 +101,13 @@ async function adminApi(request,env,action){
   const page=Math.max(0,parseInt(q.get("page"))||0);
   let matched=0;
   for(const d of selected.reverse()){
-    const day={...d,counts:[],film:0,shell:0,total:0,areas:{},lines:{},points:{},types:{},over:0,missing:0};
+    const day={...d,counts:[],film:0,shell:0,total:0,areas:{},lines:{},points:{},types:{},over:0,released:null,missing:0};
     const logs=await all("SELECT id,payload FROM closed_logs WHERE day_id=?",d.id);
     for(const log of logs){
       const r=JSON.parse(log.payload),area=roundOrigin(r),group=line(r);
       if(r.deleted)continue;
       const o=roundOverkill(r);
+      if(r.pointOverkill!=null)day.released=(day.released??0)+r.pointOverkill;
       day.over+=(o.film||0)+(o.shell||0);day.missing+=Number(o.film==null&&o.shell==null);
       const add=(obj,k,n)=>{obj[k]=(obj[k]||0)+n};
       const lineStats=day.lines[group]??={total:0,film:0,shell:0,points:{}};
@@ -145,9 +146,9 @@ async function adminApi(request,env,action){
   if(action==="detail")return json({rows,matched});
   if(matched>50000)return json({message:"明细超过 5 万行，请缩短日期范围"},413);
   const sheets=[["明细",[["归属日","轮次","录入人","区域","线体","不良项","子类","条码","件数","录入时间","备注"],...rows.map(row=>{row[9]=new Date(row[9]+28800000).toISOString().slice(0,19).replace("T"," ");return row})]]];
-  if(!["lot","item","line","person","area","kind"].some(k=>q.get(k)))sheets.unshift(["归档汇总",[["归属日","出货方向","投入","良品翻包","蓝膜","壳体","不良","PPM","过杀","漏杀","开班速率","装箱速率"],...totals.map(d=>{
+  if(!["lot","item","line","person","area","kind"].some(k=>q.get(k)))sheets.unshift(["归档汇总",[["归属日","出货方向","投入","良品翻包","蓝膜","壳体","不良","PPM","过杀","漏杀","开班速率","装箱速率","点状放行数量（不计入过杀）"],...totals.map(d=>{
     const v=d.report.values;
-    return [d.date,v.direction,d.input,d.good,d.film,d.shell,d.total,d.input?Math.round(1e6*d.total/d.input):null,d.missing?null:d.over,...["miss","start","pack"].map(k=>v[k]?+v[k]:null)];
+    return [d.date,v.direction,d.input,d.good,d.film,d.shell,d.total,d.input?Math.round(1e6*d.total/d.input):null,d.missing?null:d.over,...["miss","start","pack"].map(k=>v[k]?+v[k]:null),d.released];
   })]]);
   return new Response(workbook(sheets),{headers:{"Content-Type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","Cache-Control":"no-store"}});
 }

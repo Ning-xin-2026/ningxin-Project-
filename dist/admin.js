@@ -145,9 +145,9 @@ function breakdown(key){
   }))) : "");
 }
 function reports(){
-  return card("过杀与漏杀明细",table("归属日 过杀数 过杀抽检数 过杀PPM 漏杀数 漏杀抽检数 漏杀PPM 开班速率 装箱速率",days.map(d=>{
+  return card("过杀与漏杀明细",table("归属日 过杀数 过杀抽检数 过杀PPM 点状放行(件) 漏杀数 漏杀抽检数 漏杀PPM 开班速率 装箱速率",days.map(d=>{
     const v=d.report.values,m=v.miss?+v.miss:null,s=m==null||d.good==null?null:d.good/(v.direction==="欧洲"?2:1)+m;
-    return [d.date,...(d.missing?["未填全","—","—"]:[fmt(d.over),fmt(d.total+d.over),fmt(ppm(d.over,d.total+d.over))]),fmt(m),fmt(s),fmt(ppm(m,s)),esc(v.start||"—"),esc(v.pack||"—")];
+    return [d.date,...(d.missing?["未填全","—","—"]:[fmt(d.over),fmt(d.total+d.over),fmt(ppm(d.over,d.total+d.over))]),fmt(d.released),fmt(m),fmt(s),fmt(ppm(m,s)),esc(v.start||"—"),esc(v.pack||"—")];
   })));
 }
 function render(){

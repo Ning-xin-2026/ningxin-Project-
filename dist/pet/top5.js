@@ -18,7 +18,8 @@ function shipmentStats(records){
   }
   const {total,top}=boardStats([{record:{counts}}]);
   const lots=[...batches].sort(([a,n],[b,m])=>m-n||a.localeCompare(b)).slice(0,3).map(([key])=>key);
-  return {total,top,lots,counts,over:overkillTotals(records.filter(Boolean))};
+  const rows=records.filter(Boolean),p=pointOverkillTotals(rows);
+  return {total,top,lots,counts,over:overkillTotals(rows),released:p.翻包+p.中心库+p.待确认};
 }
 function shipmentText({total,top,lots},destination,shift,good,now){
   const input=Number(good)+total;
@@ -34,11 +35,11 @@ function shipmentText({total,top,lots},destination,shift,good,now){
     ...top.map(({name,count},i)=>"TOP"+(i+1)+name.replace("/非脏污类暗痕","")+count+"pcs不良率"+ppm(count)+"PPM")].join("\n");
 }
 // 过杀报表使用同一份本期快照，分项与总数分别取整。
-function overkillReport({total,over},destination,shift,now){
+function overkillReport({total,over,released=0},destination,shift,now){
   const rejected=over.film+over.shell;
   const sampled=total+rejected;
-  if(!sampled)return "";
-  const ppm=n=>Math.round(n*1000000/sampled)+"ppm";
+  if(!sampled&&!released)return "";
+  const ppm=n=>sampled?Math.round(n*1000000/sampled)+"ppm":"—";
   const day=reportShift(now,shift).label.replace(shift,"  "+shift);
   return ["G11-"+destination+"出货电芯目检过杀数据统计（目检翻包）",
     "日期："+day,
@@ -47,7 +48,8 @@ function overkillReport({total,over},destination,shift,now){
     "过杀类型",
     "绝缘膜不良过杀:"+over.film+"pcs /"+ppm(over.film),
     "壳体类不良过杀:"+over.shell+"pcs /"+ppm(over.shell),
-    "总过杀率："+ppm(rejected)].join("\n");
+    "总过杀率："+ppm(rejected),
+    "点状放行数量："+released+"pcs（不计入过杀）"].join("\n");
 }
 // 与企微共用抽检分母。欧洲良品为奇数时保留半件，只在最终 PPM 取整。
 function sampledGood(direction,good){
@@ -413,7 +415,7 @@ window.openShipment=function(host){
     if(isMiss)return;
     if(stats&&showOverkill){
       const missing=stats.over.missing;
-      note.textContent="本期扫码不良 "+stats.total+" 件 · 班次不筛选记录"+
+      note.textContent="本期扫码不良 "+stats.total+" 件 · 放行数不计入过杀 · 班次不筛选记录"+
         (missing?"。"+missing+" 轮未填过杀，仅合计已知数量。":"")+
         (value?"":" 抽检总数为 0，暂无法计算过杀率。");
     }else if(stats)note.textContent="本期已保存条码 "+stats.total+" 件 · 班次仅用于标题"+(value?"":"。请输入非负整数，投入数须大于 0。");

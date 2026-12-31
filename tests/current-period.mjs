@@ -85,7 +85,7 @@ assert.equal(kept.originArea,"翻包");
 assert.equal(kept.blackBoxLine,true);
 
 assert.equal(revised.pointOverkill,4);
-for(const pointOverkill of [-1,"1",1.5,3]){
+for(const pointOverkill of [-1,"1",1.5,1000000000]){
   const request=req("PUT",{counts:[0],filmOverkill:2,shellOverkill:0,pointOverkill},a);
   assert.equal((await api.rounds(request,env,"/api/rounds/"+crypto.randomUUID())).status,400);
 }
@@ -93,3 +93,12 @@ const pointTotals=Function(read("dist/js/catalog-seed.js")+"\nreturn pointOverki
 const split=pointTotals([{originArea:"翻包",pointOverkill:5},{person:"一亮",pointOverkill:3},{filmOverkill:4},{deleted:true,pointOverkill:7}]);
 assert.deepEqual(split,{翻包:5,中心库:3,待确认:0,missing:1});
 assert.deepEqual(pointTotals([{pointSummary:split}]),split);
+
+for(const filmOverkill of [0,2,100]){
+  const request=req("PUT",{counts:[0],filmOverkill,shellOverkill:0,pointOverkill:80},a);
+  const response=await api.rounds(request,env,"/api/rounds/"+crypto.randomUUID());
+  assert.equal(response.status,200);
+  const row=await response.json();
+  assert.equal(row.pointOverkill,80);
+  assert.equal(totals([row]).film,filmOverkill);
+}

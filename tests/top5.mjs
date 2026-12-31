@@ -30,16 +30,21 @@ test("过杀按本期已保存条码与两类过杀计算，跨夜使用开班�
 过杀类型
 绝缘膜不良过杀:171pcs /210591ppm
 壳体类不良过杀:57pcs /70197ppm
-总过杀率：280788ppm`);
+总过杀率：280788ppm
+点状放行数量：0pcs（不计入过杀）`);
   assert.match(report(rows,"白班"),/12月18日  白班/);
   assert.equal(report([]),"");
+  const example=report([{filmOverkill:100,shellOverkill:0,pointOverkill:80,codes:{1:["A"]}}]);
+  assert.match(example,/抽检不良总数：101pcs\n抽检过杀总数: 100pcs/);
+  assert.match(example,/总过杀率：990099ppm\n点状放行数量：80pcs/);
+  assert.match(report([{filmOverkill:0,shellOverkill:0,pointOverkill:80}]),/总过杀率：—\n点状放行数量：80pcs/);
   assert.match(report([{codes:{1:["A"]},filmOverkill:1,shellOverkill:1}]),/总过杀率：666667ppm/);
   assert.match(report([{codes:{1:["A"]},filmOverkill:0,shellOverkill:0}]),/总过杀率：0ppm/);
 });
 test("企微按件数计入无码补录，保留公式占位，样例 50 列与 32 小项一致",()=>{
  const {wecomRow,wecomStats}=Function("window","names","sum",read("js/dashboard.js").split("// 占比分母")[0]+read("js/catalog-seed.js").slice(read("js/catalog-seed.js").indexOf("function roundOverkill"))+read("pet/top5.js")+";return {wecomRow,wecomStats}")({},Array(36).fill("测试"),a=>a.reduce((n,v)=>n+v,0));
  const counts=[13,0,10,2,6,66,1,2,3,13,11,3,31,286,2,0,0,3,10,75,0,1,0,0,4,1,0,3,0,0,0,0,0,0,1,0];
- const data=wecomStats([{counts,lots:{GBF:4,GBG:8,GAR:2},filmOverkill:200,shellOverkill:45},{deleted:true,counts}],true);
+ const data=wecomStats([{counts,lots:{GBF:4,GBG:8,GAR:2},filmOverkill:200,shellOverkill:45,pointOverkill:400},{deleted:true,counts}],true);
  const row=direction=>wecomRow(data,direction,"80100","14","21","30").split("\t");
  assert.deepEqual(row("欧洲"),"GBG/GBF 80647 80100 _ _ _ _ _ 0 99.97% 792 245 _ _ 14 _ 21 30 13 11 3 31 286 2 0 0 3 10 75 0 0 13 0 10 2 6 66 1 2 3 1 0 0 4 1 0 3 0 0 1".replaceAll("_","").split(" "));
  assert.equal(row("BBA")[9],"99.98%");

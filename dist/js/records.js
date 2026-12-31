@@ -151,7 +151,7 @@ function renderRecords() {
           .join("\n") || "本轮各项均为 0");
       const over=roundOverkill(r);
       info.textContent+="\n蓝膜过杀："+(over.film==null?"未填":over.film+" 件")+" · 壳体过杀："+(over.shell==null?"未填":over.shell+" 件");
-      if(r.pointOverkill!=null)info.textContent+="\n其中点状过杀："+r.pointOverkill+" 件";
+      if(r.pointOverkill!=null)info.textContent+="\n点状放行数量："+r.pointOverkill+" 件";
       if(r.note)info.textContent+="\n备注："+r.note;
       const edit = document.createElement("a");
       edit.href = "#edit/" + key.slice(rowPrefix.length);
@@ -228,24 +228,13 @@ function reviewRound(round) {
     input.oninvalid=()=>input.setCustomValidity("请填写 0 到 999999999 的整数，没有请填 0。");
     input.setCustomValidity("");
   }
-  const film=el("filmOverkill"),point=el("pointOverkill"),field=el("pointField");
+  // 沿用存储键以兼容旧草稿和归档。放行只记件数，与蓝膜过杀独立。
+  const point=el("pointOverkill");
   point.value=round.pointOverkill??"";
-  field.hidden=!point.value;
-  // 仅收起显示，保留已经填好的点状件数。错误项必须可聚焦。
-  const shell=el("shellOverkill");
-  shell.onfocus=shell.onclick=()=>{field.hidden=point.validity.valid;};
-  point.oninvalid=()=>{field.hidden=false;};
-  film.onfocus=film.onclick=()=>{field.hidden=false;};
-  function checkPoint(){
-    point.setCustomValidity(point.value&&!/^[0-9]{1,9}$/.test(point.value)?"请填写非负整数":
-      Number(point.value)>Number(film.value)?"点状过杀数不能超过蓝膜过杀数。":"");
-  }
-  checkPoint();
-  if(!point.validity.valid)field.hidden=false;
-  const readFilm=film.oninput;
-  film.oninput=()=>{field.hidden=false;readFilm();checkPoint();};
+  point.setCustomValidity("");
+  point.oninvalid=()=>point.setCustomValidity("放行数请填写 0 到 999999999 的整数，或留空。");
   point.oninput=()=>{
-    checkPoint();
+    point.setCustomValidity("");
     round.pointOverkill=/^[0-9]{1,9}$/.test(point.value)?Number(point.value):null;
     persist();
   };
@@ -356,6 +345,7 @@ function describeSnapshot(r){
   const over=roundOverkill(r);
   const lines=[clockFormat.format(r.time)+" · "+r.person+" · "+sum(r.counts)+" 件",
     "蓝膜过杀 "+(over.film??"未填")+" · 壳体过杀 "+(over.shell??"未填")];
+  if(r.pointOverkill!=null)lines.push("点状放行数量 "+r.pointOverkill+" 件（不计入过杀）");
   r.counts.forEach((n,i)=>{
     if(!n)return;
     const id=i+1,codes=r.codes?.[id]||[];
