@@ -331,10 +331,40 @@ el("submit").onclick = async () => {
 
 // 版本列表仅加载摘要。选定后再取快照及当前版本，回档只提交版本标识。
 const historyDialog=el("roundHistory");
-let historyRequest=0;
+let historyRequest=0,historyObserver;
+function historyDiff(a,b){
+  if(!b)return "缺少修改后记录，无法比较";
+  if(b.deleted)return "整轮删除 · 原有不良 "+sum(a.counts)+" 件";
+  if(a.deleted)return "恢复整轮 · 不良 "+sum(b.counts)+" 件";
+  const lines=[],x=roundOverkill(a),y=roundOverkill(b);
+  function change(label,v,w){
+    if((v??null)!==(w??null))lines.push(label+"  "+(v??"未填")+" → "+(w??"未填"));
+  }
+  change("不良总数",sum(a.counts),sum(b.counts));
+  change("蓝膜过杀",x.film,y.film);
+  change("壳体过杀",x.shell,y.shell);
+  change("点状放行",a.pointOverkill,b.pointOverkill);
+  if(a.pointOverkill!=null && a.pointOverkill===b.pointOverkill && x.film!==y.film)
+    lines.push("点状放行  "+a.pointOverkill+" 件（不变）");
+  for(let i=0;i<Math.max(a.counts.length,b.counts.length);i++)
+    change(itemName(i+1,a),a.counts[i]||0,b.counts[i]||0);
+  if(a.note!==b.note)lines.push("备注有变更");
+  return lines.join("\n")||"汇总数量不变，查看明细";
+}
+// 下一次变更前的快照是本次变更后的状态，只有最后一条才取当前值。
+async function historyAfter(h,entry,request){
+  if(h.action==="删除")return {deleted:true};
+  const list=await request({id:entry.snapshot.id});
+  const i=list.findIndex(row=>Number(row.seq)===Number(h.seq));
+  if(i<0)return null;
+  if(!i)return entry.current;
+  const next=await request({seq:list[i-1].seq});
+  return next.snapshot.id===entry.snapshot.id?next.snapshot:null;
+}
 el("openHistory").onclick=()=>openRoundHistory();
 el("closeHistory").onclick=()=>historyDialog.close();
 historyDialog.onclose=()=>{
+  historyObserver?.disconnect();
   historyRequest++;
   el("historyBody").replaceChildren();
   el("historyStatus").textContent="";
@@ -378,18 +408,46 @@ async function openRoundHistory(id="",seq=0){
     return result;
   }
   if(!historyDialog.open)historyDialog.showModal();
+  historyObserver?.disconnect();historyDialog.scrollTop=0;
   body.replaceChildren();status.textContent="正在读取本期版本…";
   try{
     const result=await request(seq?{seq}:{id});
     if(!current())return;
     if(!seq){
-      status.textContent=result.length?"请选择要核对的旧版本。仅显示功能上线后本期的修改、删除及回档记录。":"暂无可恢复版本。首次修改或删除时自动留存。";
-      for(const h of result)action("#"+h.seq+" · "+h.actor+" "+h.action+"前 · "+clockFormat.format(h.at)+"\n原轮次 "+clockFormat.format(h.time)+" · "+h.person+" · "+h.pieces+" 件"+(h.deleted?" · 已删除":""),()=>openRoundHistory(id,h.seq));
+      status.textContent=result.length?"修改前 → 修改后（件） · 点击查看回档预览":"暂无可恢复版本。首次修改或删除时自动留存。";
+      const load=new Map();
+      const observer=historyObserver=new IntersectionObserver(entries=>{
+        for(const e of entries)if(e.isIntersecting&&current()){
+          observer.unobserve(e.target);
+          load.get(e.target)?.();
+          load.delete(e.target);
+        }
+      },{root:historyDialog});
+      for(const h of result){
+        const card=boardNode("button",null,"versionCard");
+        card.type="button";card.onclick=()=>openRoundHistory(id,h.seq);
+        const diff=boardNode("span","正在核对…","versionDiff");
+        const type=String(h.actor).includes("放行修正")?"放行修正":h.action;
+        card.append(boardNode("strong",h.person+" · "+clockFormat.format(Number(h.time)).split(" ").pop()+" 录入"),
+          boardNode("small","#"+h.seq+" · "+type+" · "+clockFormat.format(Number(h.at))),
+          diff,boardNode("small","原轮次 "+clockFormat.format(Number(h.time)).split(" ")[0]+" · 不良 "+h.pieces+" 件"+(Number(h.deleted)?" · 当前已删除":"")+"　查看 ›"));
+        body.append(card);
+        load.set(card,async()=>{
+          try{
+            const entry=await request({seq:h.seq});
+            if(!current())return;
+            const after=await historyAfter(h,entry,request);
+            if(current())diff.textContent=historyDiff(entry.snapshot,after);
+          }catch{if(current())diff.textContent="暂时无法比较，点击查看详情"}
+        });
+        observer.observe(card);
+      }
       return;
     }
     const {snapshot,current:before,base}=result;
-    status.textContent="版本 #"+seq+" · 仅影响本轮。请核对数量、条码和备注。";
+    status.textContent="版本 #"+seq+" · "+snapshot.person+" · "+clockFormat.format(snapshot.time)+" 录入";
     action("返回版本列表",()=>openRoundHistory(id));
+    body.append(boardNode("strong","回档预览 · 当前 → 恢复后（件）"),boardNode("pre",historyDiff(before,snapshot),"versionDiff"));
     for(const [title,r] of [["当前记录",before],["恢复后",snapshot]])
       body.append(boardNode("strong",title),boardNode("pre",describeSnapshot(r)));
     action("恢复此版本",async b=>{
