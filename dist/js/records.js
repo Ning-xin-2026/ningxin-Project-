@@ -259,6 +259,23 @@ function reviewRound(round) {
   };
   const body = el("saveGroups");
   body.replaceChildren();
+  // 老草稿可直接补分类，避免删码重录。
+  for(const code of round.codes?.[14]||[]){
+    const key="code:"+code;
+    if(round.damageTypes?.[key]!==1||round.positions?.[key])continue;
+    const label=boardNode("label","14.1 点状 · "+code);
+    const select=document.createElement("select");
+    select.required=true;
+    select.setAttribute("form","roundConfirm");
+    select.add(new Option("请选择分类（必填）",""));
+    for(const kind of pointKinds)select.add(new Option(kind,kind));
+    select.onchange=()=>{
+      if(select.value)(round.positions ||= {})[key]=select.value;
+      else if(round.positions)delete round.positions[key];
+      persist();
+    };
+    label.append(select);body.append(label);
+  }
   for (const group of groups) {
     const ids = group.ids.filter(id => round.counts[id - 1] > 0);
     if (!ids.length) continue;

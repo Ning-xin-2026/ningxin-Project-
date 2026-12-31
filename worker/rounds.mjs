@@ -153,12 +153,12 @@ async function rounds(request,env,path){
     if(![r?.filmOverkill,r?.shellOverkill].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=999999999))
       return json({message:"蓝膜和壳体过杀均须填写非负整数，没有请填 0。未显示输入框请保留草稿后刷新。"},400);
     if(r?.codes?.[14])convertMorningDraft(r);
-    // 旧页面不能把新录入的上中下当成点状分类。已保存的历史位置仍可保留。
+    // 仅允许保留已保存的历史分类，新录及改判均须选择当前三类之一。
     if((Array.isArray(r?.codes?.[14])?r.codes[14]:[]).some(code=>{
-      const key="code:"+code;
-      return !(r.codeTimes?.[key]<Date.parse("2026-12-26T00:00:00+08:00")) && r.damageTypes?.[key]===1 && legacyPositions.includes(r.positions?.[key]) &&
-        (previous?.damageTypes?.[key]!==1||previous.positions?.[key]!==r.positions[key]);
-    }))return json({message:"点状已改为四类，请刷新后重扫旧位置条码并选择分类。"},409);
+      const key="code:"+code,pos=r.positions?.[key];
+      if(r.damageTypes?.[key]!==1||pointKinds.includes(pos))return false;
+      return !pos||previous?.damageTypes?.[key]!==1||previous.positions?.[key]!==pos;
+    }))return json({message:"14.1 点状破损必须选择单点、密集或线状，请在核对页面补选。"},400);
     if(!validRound(r,catalog,previous))return json({message:"请核对数量、条码和项目启用状态"},400);
     const now=Date.now();
     // 新版明确提交 true / false / null。落库仍以缺少字段表示未分类。
@@ -314,6 +314,8 @@ async function roundHistory(request,env){
   const codes=Object.values(snapshot.codes||{}).flat();
   if(new Set(codes).size!==codes.length||snapshot.deleted||snapshot.id!==row.id)
     return json({message:"快照含重复码或数据不完整，已停止回档。"},409);
+  if((snapshot.codes?.[14]||[]).some(c=>snapshot.damageTypes?.["code:"+c]===1&&!snapshot.positions?.["code:"+c]))
+    return json({message:"该版本含未分类点状破损，不能直接回档。"},409);
   const next={...snapshot,revision:crypto.randomUUID(),operation:crypto.randomUUID(),actor:name,restoredFrom:row.revision};
   // 所有校验都在同一次写入中复核。修改现存轮次时，触发器也会保存回档前版本。
   const result=await db.prepare(`UPDATE live_rounds SET revision=?,payload=? WHERE id=? AND revision=?

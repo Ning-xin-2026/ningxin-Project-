@@ -21,7 +21,7 @@ async function setup(){
  const admin=(await call("login","",{name:"宁欣",password:env.ROUND_ADMIN_PASSWORD}))[1].token;
  const user=(await call("login","",{name:"进博",password:env.ROUND_EDITOR_J_PASSWORD}))[1].token;
  const write=(id,rev,c,op=uuid())=>call("rounds/"+id,c?user:admin,c?{
-    counts:[...Array(13).fill(0),2],codes:{14:[c]},damageTypes:{["code:"+c]:1},positions:{["code:"+c]:"上"},
+    counts:[...Array(13).fill(0),2],codes:{14:[c]},damageTypes:{["code:"+c]:1},positions:{["code:"+c]:"单点"},
     codeTimes:{["code:"+c]:1},scanHits:{["code:"+c]:2},filmOverkill:7,shellOverkill:4
   }:undefined,c?"PUT":"DELETE",{"If-Match":rev,"X-Operation-Id":op});
  const history=(seq,base)=>call("round-history"+(seq?"?seq="+seq:""),admin,base?{seq,base,confirm:true}:undefined);
@@ -118,4 +118,21 @@ test("企微归档限管理员并仅返回批次统计，按归档 ID 隔离",as
  assert.equal((await call(path,admin))[1][0].pieces,3);
  assert.equal((await call(path+"?id=missing",admin))[0],404);
  assert.deepEqual((await call(path+"?id=sample",admin))[1],[{counts:[3],lots:{GBG:2},filmOverkill:3,shellOverkill:2}]);
+});
+test("14.1 新增和修改必须选择三类之一，其他破损不受影响",async()=>{
+ const {call,user}=await setup();
+ const save=(id,pos,type=1,rev="")=>call("rounds/"+id,user,{
+   counts:[...Array(13).fill(0),1],codes:{14:[code]},damageTypes:{["code:"+code]:type},
+   positions:pos?{["code:"+code]:pos}:{},filmOverkill:0,shellOverkill:0
+ },"PUT",{"If-Match":rev,"X-Operation-Id":uuid()});
+ for(const pos of ["","上","深度","线条","密集（大）"])assert.equal((await save(uuid(),pos))[0],400);
+ const id=uuid();
+ let [status,r]=await save(id,"",2);
+ assert.equal(status,200);
+ for(const pos of ["密集","线状","单点"]){
+   assert.equal((await save(id,"",1,r.revision))[0],400);
+   [status,r]=await save(id,pos,1,r.revision);
+   assert.equal(status,200);
+   assert.equal(r.positions["code:"+code],pos);
+ }
 });

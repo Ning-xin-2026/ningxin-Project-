@@ -347,6 +347,7 @@ async function recordScannedCode(raw){
 function countCode(raw, {batch = false, position = selectedPosition} = {}) {
   const code = raw.trim().toUpperCase();
   if (!code || (!scanLookup && !scanItemAvailable(scanId)) || !canWrite() || classifyDialog.open || el("deleteDialog").open) return;
+  if(!scanLookup && scanId===14 && damageType===1 && !pointKinds.includes(position))return;
   if (editing && !batch && (scanLookup || codeOwners(code).length)) {
     locatedCode = code;
     const found = codeOwners(code).length > 0;
@@ -606,7 +607,7 @@ async function startCamera() {
     focusLens(false);
     el("camera").textContent = "暂停相机";
     el("cameraState").textContent = "连续扫码中";
-    el("scanMessage").textContent = "将产品二维码对准镜头";
+    el("scanMessage").textContent = !auditing && needsPointKind()?"请先选择单点、密集或线状。":"将产品二维码对准镜头";
     const canvas = document.createElement("canvas"),
       ctx = canvas.getContext("2d", { willReadFrequently: true });
     let last = 0,
@@ -616,6 +617,7 @@ async function startCamera() {
     function decode(now) {
       if (session !== cameraSession) return;
       if (
+        (auditing || !needsPointKind()) &&
         !classifyDialog.open && !el("deleteDialog").open &&
         now - last > 150 &&
         video.readyState >= 2 &&

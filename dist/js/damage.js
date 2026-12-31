@@ -31,7 +31,14 @@ severityButtons.forEach((button,index)=>{
     updateScanTotal();renderCodes();
   };
 });
+function needsPointKind(){
+  return !scanLookup && scanId===14 && damageType===1 && !pointKinds.includes(selectedPosition);
+}
 function requireSeverity(){
+  if(needsPointKind()){
+    el("scanMessage").textContent="请先选择单点、密集或线状，再录入条码。";
+    return false;
+  }
   if(!severityBase || damageType || scanLookup)return true;
   el("scanMessage").textContent="请先选择轻、中或重，再录入条码。";
   return false;
@@ -45,7 +52,7 @@ function selectPosition(value){
 const positionTools = el("positionTools");
 function setupPositionTools(){
   const point=damageType===1;
-  const label=point?"点状分类":"记录位置";
+  const label=point?"点状分类（必选）":"记录位置";
   positionTools.dataset.point=String(point);
   positionTools.setAttribute("aria-label",label);
   positionTools.replaceChildren(boardNode("span",label),...(point?pointKinds:legacyPositions).map(name=>{
@@ -62,7 +69,8 @@ positionTools.onclick = event => {
   const button = event.target.closest("button");
   const value = button?.textContent.trim();
   if (scanId === 14 && (damageType===1?pointKinds:legacyPositions).includes(value)) {
-    selectPosition(selectedPosition === value ? "" : value);
+    selectPosition(damageType!==1 && selectedPosition === value ? "" : value);
+    if(damageType===1)el("scanMessage").textContent="当前分类："+value+"，可连续录入同类条码。";
   }
 };
 function savePosition(code,value){
