@@ -206,18 +206,19 @@ function renderUnknownRow(list) {
   if (damageType || missing() <= 0) return;
   const row = boardNode("div", null, "codeRow");
   row.append(boardNode("span", "无码补录 " + missing() + " 件"));
-  if (canDelete()) {
+  if (canWrite()) {
     const remove = boardNode("button", "删除 1 件", "removeRound");
     remove.type = "button";
     remove.onclick = async () => {
       remove.disabled = true;
       try {
-        if (!canDelete() || !await confirmDelete("删除本项 1 件无码补录？") ||
-            !await authorizeWrite(true) || draft !== round || scanId !== id || missing() <= 0) return;
+        if (!canWrite() || !await confirmDelete("删除本项 1 件无码补录？") ||
+            !canWrite() || !await authorizeWrite() || draft !== round || scanId !== id || missing() <= 0) return;
         round.counts[id - 1]--;
         persist();
         renderCodes();
         updateScanTotal();
+        el("scanMessage").textContent="已删除 1 件，本项剩余无码 "+missing()+" 件，保存本轮后生效。";
       } finally {
         remove.disabled = false;
       }
